@@ -17,9 +17,18 @@
 
 	display: flex;
 	align-items: flex-end;
+	margin-inline: auto;
 	font-weight: 600;
 	flex-direction: row;
 	transform: scaleX(calc(1 - var(--is-reverse, 0) * 2));
+}
+
+body[data-mobile] .spheres {
+	grid-area: spheres;
+	--min-screen-size: 2;
+	--max-screen-size: 9.5;
+	align-self: center;
+	padding-block-start: 1.75rem;
 }
 
 .spheres > :first-child {
@@ -161,11 +170,17 @@
 	will-change: transform;
 
 	transition:
+		width 0.4s cubic-bezier(0.25, 1, 0.5, 1),
+		margin-inline-start 0.4s cubic-bezier(0.25, 1, 0.5, 1),
 		transform 0.4s cubic-bezier(0.25, 1, 0.5, 1),
 		text-shadow 0.4s cubic-bezier(0.25, 1, 0.5, 1);
 
 	text-shadow: var(--text-shadow-x) var(--text-shadow-y) var(--text-shadow-blur)
 		oklch(0 0 0 / 0.6);
+}
+
+body[data-mobile] .spheres > * {
+	--jump-height: -1.5rem;
 }
 
 /* ==========================================================================
@@ -315,6 +330,20 @@
 }
 
 .spheres:focus-visible > * {
-	outline: calc(1.5px + var(--size) * 0.015rem) solid var(--c-main);
-	outline-offset: calc(2px + var(--size) * 0.025rem);
+	--ring-w: calc(1.5px + var(--size) * 0.015rem);
+	--ring-off: calc(2px + var(--size) * 0.025rem);
+	--ring-gap-color: oklch(from var(--c-main) 0.14 0.04 h);
+
+	box-shadow:
+		0 0 0 var(--ring-off) var(--ring-gap-color),
+		0 0 0 calc(var(--ring-off) + var(--ring-w)) var(--c-main);
+}
+
+.spheres:focus-visible > *:is(:hover, .legend-active, .is-pinned) {
+	--ring-w: calc(
+		(1.5px + var(--max-screen-size) * 0.015rem) / var(--scale-factor)
+	);
+	--ring-off: calc(
+		(2px + var(--max-screen-size) * 0.025rem) / var(--scale-factor)
+	);
 }

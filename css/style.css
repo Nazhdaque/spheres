@@ -3,3 +3,4 @@
 @import url(base.css) layer(common);
 @import url(legend.css) layer(components);
 @import url(spheres.css) layer(components);
+@import url(help.css) layer(components);

@@ -27,4 +27,8 @@
 		#000 calc(100% - (var(--glow-intensity) * 24%))
 	);
 	--calculated-radius: calc(40% + (var(--glow-intensity) * 40%));
+
+	--surface-bg: color-mix(in oklch, var(--indigo-500) 15%, transparent);
+	--surface-border: 1px solid oklch(from var(--indigo-500) l c h / 0.35);
+	--surface-divider: 0.11em dotted white;
 }

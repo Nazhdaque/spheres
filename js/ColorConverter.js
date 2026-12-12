@@ -1,6 +1,23 @@
 export default class ColorConverter {
+	static #HEX_PATTERN =
+		/^#?([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+
 	static hexToRgb(hex) {
-		const clean = hex.replace("#", "");
+		const match =
+			typeof hex === "string" && hex.trim().match(this.#HEX_PATTERN);
+		if (!match) return [0.533, 0.533, 0.533];
+
+		let clean = match[1];
+		if (clean.length === 3 || clean.length === 4) {
+			clean = clean
+				.slice(0, 3)
+				.split("")
+				.map(ch => ch + ch)
+				.join("");
+		} else {
+			clean = clean.slice(0, 6);
+		}
+
 		const num = parseInt(clean, 16);
 		return [
 			((num >> 16) & 255) / 255,
@@ -10,11 +27,12 @@ export default class ColorConverter {
 	}
 
 	static rgbToXyz(r, g, b) {
-		const f = c =>
-			c > 0.04045 ? Math.pow((c + 0.055) / 1.055, 2.4) : c / 12.92;
-		const lr = f(r);
-		const lg = f(g);
-		const lb = f(b);
+		const toLinear = c =>
+			c > 0.04045 ? ((c + 0.055) / 1.055) ** 2.4 : c / 12.92;
+
+		const lr = toLinear(r);
+		const lg = toLinear(g);
+		const lb = toLinear(b);
 
 		return [
 			lr * 0.4124564 + lg * 0.3575761 + lb * 0.1804375,
@@ -36,20 +54,18 @@ export default class ColorConverter {
 		const a = l_ * 1.9779984951 - m_ * 2.428592205 + s_ * 0.4505937099;
 		const b = l_ * 0.0259040371 + m_ * 0.7827717662 - s_ * 0.808675766;
 
-		const C = Math.sqrt(a * a + b * b);
-		let hRad = Math.atan2(b, a);
-		let H = hRad * (180 / Math.PI);
+		const C = Math.hypot(a, b);
+		let H = Math.atan2(b, a) * (180 / Math.PI);
 		if (H < 0) H += 360;
 
 		return {
-			l: parseFloat(L.toFixed(4)),
-			c: parseFloat(C.toFixed(4)),
-			h: parseFloat(H.toFixed(2)),
+			l: Number(L.toFixed(4)),
+			c: Number(C.toFixed(4)),
+			h: Number(H.toFixed(2)),
 		};
 	}
 
 	static hexToOklch(hex) {
-		if (!hex) return { l: 0, c: 0, h: 0 };
 		const [r, g, b] = this.hexToRgb(hex);
 		const [x, y, z] = this.rgbToXyz(r, g, b);
 		return this.xyzToOklch(x, y, z);

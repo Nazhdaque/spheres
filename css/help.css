@@ -1,0 +1,137 @@
+/* ==========================================================================
+   МОДАЛЬНОЕ ОКНО СПРАВКИ
+   ========================================================================== */
+.help-modal {
+	--rad: 2em;
+
+	position: relative;
+	margin: auto;
+	padding: 1.75rem 2rem;
+	width: min(92vw, 56rem);
+	max-height: 88dvh;
+	overflow-y: auto;
+	border: var(--surface-border);
+	border-radius: var(--rad);
+	color: oklch(from white l c h / 0.85);
+	font-family: inherit;
+	font-size: 0.85rem;
+	font-weight: 100;
+	background-color: color-mix(
+		in oklch,
+		var(--surface-bg) 85%,
+		oklch(0.12 0.02 278 / 0.78)
+	);
+	backdrop-filter: blur(12px) brightness(1.6);
+	box-shadow: 0 1.5rem 4rem oklch(0 0 0 / 0.6);
+}
+
+.help-modal::backdrop {
+	background-color: oklch(0 0 0 / 0.6);
+	backdrop-filter: blur(4px);
+}
+
+.help-modal:focus {
+	outline: none;
+}
+
+.help-modal:focus-visible {
+	--outline-offset: 5px;
+
+	outline: 3px solid var(--indigo-500);
+	outline-offset: var(--outline-offset);
+	border-radius: calc(var(--rad) + var(--outline-offset));
+}
+
+.help-modal__close {
+	position: absolute;
+	top: 0;
+	right: 0;
+	display: inline-flex;
+	align-items: center;
+	gap: 0.65em;
+	padding: 0.85em 1.75em;
+	border: none;
+	border-left: var(--surface-border);
+	border-bottom: var(--surface-border);
+	border-top-right-radius: var(--rad);
+	border-bottom-left-radius: var(--rad);
+	background-color: oklch(from var(--indigo-500) l c h / 0.14);
+	color: oklch(from white l c h / 0.85);
+	font-family: inherit;
+	font-size: 0.85em;
+	font-weight: 300;
+	cursor: pointer;
+	transition:
+		background-color 0.2s ease,
+		color 0.2s ease;
+}
+
+.help-modal__close:hover,
+.help-modal__close:focus-visible {
+	outline: none;
+	color: white;
+	background-color: oklch(from var(--indigo-500) l c h / 0.32);
+}
+
+.help-modal__header {
+	padding-right: 11.5rem;
+	padding-bottom: 1em;
+	margin-bottom: 1.5em;
+	border-bottom: var(--surface-divider);
+}
+
+.help-modal__header h2 {
+	font-size: 1.15em;
+	font-weight: 400;
+}
+
+.help-modal__grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+	gap: 1.5rem 2rem;
+}
+
+.help-modal__section h3 {
+	margin-bottom: 0.85rem;
+	font-size: 0.95em;
+	font-weight: 400;
+	color: oklch(from var(--indigo-500) 0.82 0.14 h);
+}
+
+.help-modal__list {
+	display: grid;
+	gap: 0.65rem;
+}
+
+.help-modal__row {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+}
+
+.help-modal__row dt {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.25rem;
+	font-size: 0.8em;
+	color: oklch(from white l c h / 0.65);
+}
+
+.help-modal__row dd {
+	font-size: 0.92em;
+	line-height: 1.3;
+}
+
+.help-modal kbd {
+	display: inline-block;
+	padding: 0.15em 0.5em;
+	border-radius: 0.45em;
+	border: 1px solid oklch(from white l c h / 0.25);
+	background-color: oklch(1 0 0 / 0.08);
+	color: oklch(from white l c h / 0.95);
+	font-family: inherit;
+	font-size: 0.95em;
+	font-weight: 400;
+	line-height: 1.2;
+}

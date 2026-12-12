@@ -44,10 +44,116 @@
 
 <body>
 	<img class="logo"
-			 style="--place: start"
 			 src="x-ru-200-w-2.svg"
 			 alt="">
 	<div id="app"></div>
+
+	<dialog class="help-modal"
+					id="help-modal"
+					aria-labelledby="help-modal-title">
+		<button type="button"
+						class="help-modal__close"
+						aria-label="Закрыть справку">
+			Закрыть <kbd>Esc</kbd>
+		</button>
+
+		<header class="help-modal__header">
+			<h2 id="help-modal-title">Управление и горячие клавиши</h2>
+		</header>
+
+		<div class="help-modal__grid">
+			<section class="help-modal__section">
+				<h3>Сферы и вид (Shift)</h3>
+				<dl class="help-modal__list">
+					<div class="help-modal__row">
+						<dt><kbd>Shift</kbd> + <kbd>←</kbd> + <kbd>→</kbd></dt>
+						<dd>Сжать / раздвинуть сферы</dd>
+					</div>
+					<div class="help-modal__row">
+						<dt><kbd>Shift</kbd> + <kbd>↑</kbd> + <kbd>↓</kbd></dt>
+						<dd>Логарифмическая / линейная шкала</dd>
+					</div>
+					<div class="help-modal__row">
+						<dt><kbd>Shift</kbd> + <kbd>R</kbd></dt>
+						<dd>Реверс порядка сфер</dd>
+					</div>
+					<div class="help-modal__row">
+						<dt><kbd>Shift</kbd> + <kbd>M</kbd></dt>
+						<dd>Свободная прокрутка (Wide)</dd>
+					</div>
+					<div class="help-modal__row">
+						<dt><kbd>Shift</kbd> + <kbd>O</kbd></dt>
+						<dd>Порядок наложения слоёв</dd>
+					</div>
+					<div class="help-modal__row">
+						<dt><kbd>Shift</kbd> + <kbd>V</kbd></dt>
+						<dd>Десктопный / мобильный вид</dd>
+					</div>
+				</dl>
+			</section>
+
+			<section class="help-modal__section">
+				<h3>Легенда (Shift + Alt)</h3>
+				<dl class="help-modal__list">
+					<div class="help-modal__row">
+						<dt><kbd>Shift</kbd> + <kbd>Alt</kbd> + <kbd>←</kbd> + <kbd>→</kbd></dt>
+						<dd>Ширина блока легенды</dd>
+					</div>
+					<div class="help-modal__row">
+						<dt><kbd>Shift</kbd> + <kbd>Alt</kbd> + <kbd>↑</kbd> + <kbd>↓</kbd></dt>
+						<dd>Количество колонок</dd>
+					</div>
+					<div class="help-modal__row">
+						<dt><kbd>Shift</kbd> + <kbd>Alt</kbd> + <kbd>R</kbd></dt>
+						<dd>Позиция по углам экрана</dd>
+					</div>
+					<div class="help-modal__row">
+						<dt><kbd>Shift</kbd> + <kbd>Alt</kbd> + <kbd>M</kbd></dt>
+						<dd>Режим списка: колонки / строка</dd>
+					</div>
+					<div class="help-modal__row">
+						<dt><kbd>Shift</kbd> + <kbd>Alt</kbd> + <kbd>+</kbd> + <kbd>-</kbd></dt>
+						<dd>Масштаб (зум) легенды</dd>
+					</div>
+				</dl>
+			</section>
+
+			<section class="help-modal__section">
+				<h3>Данные и навигация</h3>
+				<dl class="help-modal__list">
+					<div class="help-modal__row">
+						<dt><kbd>Ctrl</kbd> + <kbd>V</kbd></dt>
+						<dd>Вставить таблицу из буфера</dd>
+					</div>
+					<div class="help-modal__row">
+						<dt><kbd>Drop</kbd></dt>
+						<dd>Перетащить .tsv / .txt файл</dd>
+					</div>
+					<div class="help-modal__row">
+						<dt><kbd>Tab</kbd> + <kbd>Стрелки</kbd></dt>
+						<dd>Навигация по сферам и легенде</dd>
+					</div>
+					<div class="help-modal__row">
+						<dt><kbd>Enter</kbd> + <kbd>Space</kbd></dt>
+						<dd>Закрепить выбранную сферу</dd>
+					</div>
+					<div class="help-modal__row">
+						<dt><kbd>Esc</kbd></dt>
+						<dd>Снять все закрепления</dd>
+					</div>
+					<div class="help-modal__row">
+						<dt><kbd>Shift</kbd> + <kbd>Backspace</kbd></dt>
+						<dd>Сбросить к исходным данным</dd>
+					</div>
+					<div class="help-modal__row">
+						<dt><kbd>Shift</kbd> + <kbd>?</kbd></dt>
+						<dd>Показать / скрыть эту справку</dd>
+					</div>
+				</dl>
+			</section>
+		</div>
+	</dialog>
+
 </body>
 
 </html>

@@ -21,6 +21,7 @@ body {
 	padding: 2rem;
 	display: grid;
 	place-items: center;
+	overflow-x: auto;
 	font-family: Geologica;
 	color: oklch(from white l c h / 0.85);
 	font-weight: 100;
@@ -34,6 +35,25 @@ body {
 		var(--bg-color);
 }
 
+body[data-mobile] {
+	padding: 1.25rem;
+	gap: 1.5rem;
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-areas:
+		"spheres"
+		"legend";
+	grid-template-rows: 1fr auto;
+	align-items: center;
+}
+
+body[data-mobile]:has(.logo) {
+	grid-template-areas:
+		"logo"
+		"spheres"
+		"legend";
+	grid-template-rows: auto 1fr auto;
+}
+
 ul {
 	list-style: none;
 }
@@ -43,9 +63,56 @@ ul {
 }
 
 .logo {
-	position: absolute;
+	position: fixed;
+	inset: 2rem;
+	width: fit-content;
+	height: fit-content;
 	place-self: var(--place, start);
 	max-width: 10em;
-	margin: 2rem;
 	object-fit: contain;
+	z-index: 998;
+}
+
+body:not([data-mobile]):has(.legend[style*="--place: start start"]) .logo {
+	--place: start end;
+}
+
+body[data-mobile] .logo {
+	grid-area: logo;
+	position: static;
+	inset: auto;
+	place-self: start;
+	max-width: 8em;
+}
+
+.drop-overlay {
+	position: fixed;
+	inset: 1.5rem;
+	z-index: 9999;
+	display: grid;
+	place-items: center;
+	padding: 2rem;
+	border-radius: 2rem;
+	border: 2px dashed oklch(from var(--indigo-500) l c h / 0.8);
+	background-color: color-mix(
+		in oklch,
+		var(--indigo-500) 20%,
+		oklch(0.12 0.02 278 / 0.85)
+	);
+	backdrop-filter: blur(12px);
+	color: oklch(from white l c h / 0.95);
+	font-size: 1.25rem;
+	font-weight: 300;
+	text-align: center;
+	pointer-events: none;
+	opacity: 0;
+	transform: scale(0.98);
+	transition:
+		opacity 0.2s ease,
+		transform 0.2s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.drop-overlay.is-active {
+	opacity: 1;
+	transform: scale(1);
 }

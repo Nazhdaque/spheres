@@ -6,21 +6,33 @@
 	--size: 1em;
 	--rad: 2em;
 
-	position: absolute;
+	position: fixed;
+	inset: 2rem;
+	width: fit-content;
+	height: fit-content;
 	place-self: var(--place, start end);
 	z-index: 999;
-	margin: 2rem;
 	padding: 1.33em;
 	max-width: calc(var(--width, 100) * 1vw);
 	aspect-ratio: auto;
+	border: var(--surface-border);
 	border-radius: var(--rad);
 
 	font-size: 0.85em;
 	line-height: var(--lh);
 	zoom: var(--zoom, 1);
 
-	background-color: color-mix(in oklch, var(--indigo-500) 15%, transparent);
+	background-color: var(--surface-bg);
 	backdrop-filter: blur(5px) brightness(2);
+}
+
+body[data-mobile] .legend {
+	grid-area: legend;
+	position: static;
+	inset: auto;
+	place-self: center;
+	width: fit-content;
+	max-width: 100%;
 }
 
 /* ==========================================================================
@@ -41,7 +53,7 @@
 	right: 0;
 	bottom: -1em;
 	width: 100%;
-	border-bottom: 0.11em dotted white;
+	border-bottom: var(--surface-divider);
 }
 
 /* ==========================================================================
@@ -50,9 +62,17 @@
 .legend ul {
 	display: var(--mode, block);
 	flex-wrap: wrap;
+	gap: 0.5em 1.5em;
 	columns: var(--col, 1);
 	column-gap: 2em;
 	pointer-events: none;
+}
+
+body[data-mobile] .legend ul {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5em 1.25em;
+	columns: auto;
 }
 
 /* ==========================================================================
@@ -69,6 +89,10 @@
 	word-break: break-word;
 	overflow-wrap: anywhere;
 	pointer-events: auto;
+}
+
+body[data-mobile] .legend li {
+	margin-bottom: 0;
 }
 
 .legend li.is-pinned {
