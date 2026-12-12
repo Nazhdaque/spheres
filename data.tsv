@@ -1,14 +1,14 @@
 color	value	legend
-#5C45B9	1	Indigo
-#1356C1	1,33	Blue
-#0074AE	1,78	Cerulean
-#009096	2,37	Teal
-#00AC87	3,16	Mint
-#61BF58	4,21	Green
-#B3C530	5,62	Lime
-#EFB513	7,49	Yellow
-#FA8E45	9,99	Orange
-#E75A5A	13,32	Red
-#C43D8A	17,76	Magenta
-#9B32AA	23,68	Purple
-		Colors
+#5A38B2	1	indigo
+#275DC7	1,33	blue
+#067CAE	1,78	sky
+#029AA1	2,37	cyan
+#0CB87F	3,16	emerald
+#65C55B	4,21	green
+#C4CD20	5,62	lime
+#EFB513	7,49	amber
+#FA8E45	9,99	orange
+#F46463	13,32	red
+#D2418F	17,76	magenta
+#9539A2	23,68	purple
+		Title
