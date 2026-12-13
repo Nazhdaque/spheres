@@ -1,4 +1,5 @@
-import { LEGEND_PLACES } from "./settings.js";
+import { LEGEND_PLACES, SETTING_RANGES, isTypingTarget } from "./settings.js";
+import DomRenderer from "./DomRenderer.js";
 import HelpModal from "./HelpModal.js";
 
 class ElementNavigation {
@@ -158,12 +159,7 @@ class LegendNavigation extends ElementNavigation {
 }
 
 class ShortcutController {
-	static #RANGES = Object.freeze({
-		overlapRatio: { min: -1.5, max: 0.85, step: 0.05 },
-		legendCols: { min: 1, max: 12, step: 1 },
-		legendWidth: { min: 15, max: 90, step: 5 },
-		legendZoom: { min: 0.6, max: 1.6, step: 0.1 },
-	});
+	static #HOLD_KEYS = new Set(["KeyG", "KeyL", "KeyB"]);
 
 	#spheresEl;
 	#legendWrapperEl;
@@ -171,6 +167,9 @@ class ShortcutController {
 	#settings;
 	#callbacks;
 	#helpModal;
+	#media;
+	#heldKey = null;
+	#heldUsed = false;
 	#abortCtrl = new AbortController();
 
 	constructor({
@@ -179,10 +178,12 @@ class ShortcutController {
 		legendListEl,
 		settings,
 		helpModal,
+		media,
 		onReverse,
 		onOverlapChange,
 		onToggleWide,
 		onToggleMobile,
+		onEditTitle,
 		onClearPins,
 		onReset,
 	}) {
@@ -191,18 +192,28 @@ class ShortcutController {
 		this.#legendListEl = legendListEl;
 		this.#settings = settings;
 		this.#helpModal = helpModal;
+		this.#media = media;
 		this.#callbacks = {
 			onReverse,
 			onOverlapChange,
 			onToggleWide,
 			onToggleMobile,
+			onEditTitle,
 			onClearPins,
 			onReset,
 		};
 
-		window.addEventListener("keydown", e => this.#handleKeyDown(e), {
-			signal: this.#abortCtrl.signal,
-		});
+		const { signal } = this.#abortCtrl;
+		window.addEventListener("keydown", e => this.#handleKeyDown(e), { signal });
+		window.addEventListener("keyup", e => this.#handleKeyUp(e), { signal });
+		window.addEventListener(
+			"blur",
+			() => {
+				this.#heldKey = null;
+				this.#heldUsed = false;
+			},
+			{ signal },
+		);
 	}
 
 	destroy() {
@@ -211,29 +222,23 @@ class ShortcutController {
 		this.#legendWrapperEl = null;
 		this.#legendListEl = null;
 		this.#helpModal = null;
+		this.#media = null;
 	}
 
-	#isTypingTarget(target) {
-		const tag = target?.tagName;
-		return (
-			tag === "INPUT" ||
-			tag === "TEXTAREA" ||
-			Boolean(target?.isContentEditable)
-		);
+	#hasModifier(e) {
+		return e.shiftKey || e.altKey || e.ctrlKey || e.metaKey;
 	}
 
 	#isHelpShortcut(e) {
+		if (e.ctrlKey || e.metaKey || e.altKey) return false;
 		return (
-			e.shiftKey &&
-			!e.altKey &&
-			!e.ctrlKey &&
-			!e.metaKey &&
-			(e.code === "Slash" || e.code === "KeyH")
+			e.key === "?" ||
+			(!e.shiftKey && (e.code === "Slash" || e.code === "KeyH"))
 		);
 	}
 
 	#stepValue(key, dir) {
-		const { min, max, step } = ShortcutController.#RANGES[key];
+		const { min, max, step } = SETTING_RANGES[key];
 		const raw = this.#settings[key] + dir * step;
 		const rounded = Math.round(raw * 100) / 100;
 		const next = Math.min(max, Math.max(min, rounded));
@@ -241,18 +246,43 @@ class ShortcutController {
 		return next;
 	}
 
+	#setLegendMode(mode) {
+		this.#settings.legendMode = mode;
+		this.#legendListEl?.style.setProperty("--mode", mode);
+		DomRenderer.fitLegendBounds(this.#legendWrapperEl);
+	}
+
+	#stepLegendZoom(dir) {
+		this.#legendWrapperEl?.style.setProperty(
+			"--zoom",
+			String(this.#stepValue("legendZoom", dir)),
+		);
+		DomRenderer.fitLegendBounds(this.#legendWrapperEl);
+	}
+
+	#getMaxSafeCols(count) {
+		const effectiveWidth = document.body.hasAttribute("data-mobile")
+			? 100
+			: this.#settings.legendWidth;
+		const byData = DomRenderer.computeMaxSafeCols(
+			count,
+			effectiveWidth,
+			this.#settings._legendAvgLen,
+		);
+		return Math.min(SETTING_RANGES.legendCols.max, byData);
+	}
+
 	#updateLegendCols(dir) {
 		if (!this.#legendListEl) return;
 
 		if (this.#settings.legendMode === "flex") {
-			this.#settings.legendMode = "block";
-			this.#legendListEl.style.setProperty("--mode", "block");
+			this.#setLegendMode("block");
 		}
 
 		const count = this.#legendListEl.children.length;
 		if (count <= 1) return;
 
-		const maxCols = Math.min(ShortcutController.#RANGES.legendCols.max, count);
+		const maxCols = this.#getMaxSafeCols(count);
 		let candidate = this.#settings.legendCols + dir;
 
 		while (candidate >= 1 && candidate <= maxCols) {
@@ -266,11 +296,19 @@ class ShortcutController {
 		}
 	}
 
-	#setLogScale(enabled) {
-		if (this.#settings.logScale === enabled) return;
-		this.#settings.logScale = enabled;
-		this.#spheresEl.style.setProperty("--log-scale", enabled ? "1" : "0");
-		this.#callbacks.onOverlapChange?.(this.#settings.overlapRatio);
+	#updateLegendWidth(dir) {
+		const nextWidth = this.#stepValue("legendWidth", dir);
+		this.#legendWrapperEl?.style.setProperty("--width", String(nextWidth));
+		DomRenderer.fitLegendBounds(this.#legendWrapperEl);
+
+		if (!this.#legendListEl) return;
+		const count = this.#legendListEl.children.length;
+		const maxCols = this.#getMaxSafeCols(count);
+		if (this.#settings.legendCols > maxCols) {
+			const resolved = DomRenderer.resolveCols(maxCols, count);
+			this.#settings.legendCols = resolved;
+			this.#legendListEl.style.setProperty("--col", String(resolved));
+		}
 	}
 
 	#toggleFlag(key) {
@@ -279,15 +317,74 @@ class ShortcutController {
 		return next;
 	}
 
-	#cyclePlace() {
-		const idx = LEGEND_PLACES.indexOf(this.#settings.legendPlace);
-		const next = LEGEND_PLACES[(idx + 1) % LEGEND_PLACES.length];
-		this.#settings.legendPlace = next;
-		return next;
+	#setLegendPlace(index) {
+		const place = LEGEND_PLACES[index];
+		if (!place) return;
+		this.#settings.legendPlace = place;
+		this.#legendWrapperEl?.style.setProperty("--place", place);
+	}
+
+	#handleHeldCombo(e) {
+		if (!this.#heldKey) return false;
+
+		const combos = {
+			KeyG: {
+				ArrowUp: () => this.#stepLegendZoom(1),
+				Equal: () => this.#stepLegendZoom(1),
+				ArrowDown: () => this.#stepLegendZoom(-1),
+				Minus: () => this.#stepLegendZoom(-1),
+				ArrowRight: () => this.#updateLegendWidth(1),
+				ArrowLeft: () => this.#updateLegendWidth(-1),
+			},
+			KeyL: {
+				ArrowUp: () => this.#media?.stepLogoZoom(1),
+				Equal: () => this.#media?.stepLogoZoom(1),
+				ArrowDown: () => this.#media?.stepLogoZoom(-1),
+				Minus: () => this.#media?.stepLogoZoom(-1),
+			},
+			KeyB: {
+				ArrowUp: () => this.#media?.stepBgBrightness(1),
+				Equal: () => this.#media?.stepBgBrightness(1),
+				ArrowDown: () => this.#media?.stepBgBrightness(-1),
+				Minus: () => this.#media?.stepBgBrightness(-1),
+			},
+		};
+
+		const handler = combos[this.#heldKey]?.[e.code];
+		if (!handler) return false;
+
+		e.preventDefault();
+		this.#heldUsed = true;
+		handler();
+		return true;
+	}
+
+	#handleKeyUp(e) {
+		if (e.code !== this.#heldKey) return;
+
+		const wasUsed = this.#heldUsed;
+		const code = this.#heldKey;
+		this.#heldKey = null;
+		this.#heldUsed = false;
+
+		if (wasUsed || this.#helpModal?.isOpen || isTypingTarget(e.target)) {
+			return;
+		}
+
+		const releaseActions = {
+			KeyG: () =>
+				this.#setLegendMode(
+					this.#settings.legendMode === "flex" ? "block" : "flex",
+				),
+			KeyL: () => this.#media?.toggleLogo(),
+			KeyB: () => this.#media?.toggleBackground(),
+		};
+
+		releaseActions[code]?.();
 	}
 
 	#handleKeyDown(e) {
-		if (this.#isTypingTarget(e.target)) return;
+		if (isTypingTarget(e.target)) return;
 
 		if (this.#isHelpShortcut(e)) {
 			e.preventDefault();
@@ -308,25 +405,27 @@ class ShortcutController {
 			return;
 		}
 
-		if (!e.shiftKey || e.ctrlKey || e.metaKey || !this.#spheresEl) return;
+		if (this.#hasModifier(e) || !this.#spheresEl) return;
 
-		if (!e.altKey && e.key === "Backspace") {
+		if (ShortcutController.#HOLD_KEYS.has(e.code)) {
+			if (!e.repeat) {
+				this.#heldKey = e.code;
+				this.#heldUsed = false;
+			}
 			e.preventDefault();
-			this.#callbacks.onReset?.();
 			return;
 		}
 
-		const action = e.altKey
-			? this.#getLegendAction(e.code)
-			: this.#getSphereAction(e.code);
+		if (this.#handleHeldCombo(e)) return;
 
+		const action = this.#getAction(e.code);
 		if (!action) return;
 
 		e.preventDefault();
 		action();
 	}
 
-	#getSphereAction(code) {
+	#getAction(code) {
 		const actions = {
 			ArrowRight: () => {
 				const next = this.#stepValue("overlapRatio", -1);
@@ -338,66 +437,40 @@ class ShortcutController {
 				this.#settings.overlapRatio =
 					this.#callbacks.onOverlapChange?.(next) ?? next;
 			},
-			ArrowUp: () => this.#setLogScale(true),
-			ArrowDown: () => this.#setLogScale(false),
-			KeyR: () => {
+			ArrowUp: () => this.#updateLegendCols(1),
+			ArrowDown: () => this.#updateLegendCols(-1),
+			KeyS: () => {
+				const on = this.#toggleFlag("logScale");
+				this.#spheresEl.style.setProperty("--log-scale", on ? "1" : "0");
+				this.#callbacks.onOverlapChange?.(this.#settings.overlapRatio);
+			},
+			KeyO: () => {
 				const on = this.#toggleFlag("reverse");
 				this.#spheresEl.style.setProperty("--is-reverse", on ? "1" : "0");
 				this.#callbacks.onReverse?.(on);
 			},
-			KeyM: () => {
-				const wide = this.#toggleFlag("wide");
-				this.#callbacks.onToggleWide?.(wide);
-			},
-			KeyO: () => {
+			KeyZ: () => {
 				const on = this.#toggleFlag("layerOrder");
 				this.#spheresEl.style.setProperty("--layer-order", on ? "1" : "0");
 			},
-			KeyV: () => {
+			KeyW: () => {
+				const wide = this.#toggleFlag("wide");
+				this.#callbacks.onToggleWide?.(wide);
+			},
+			KeyM: () => {
 				const mobile = this.#toggleFlag("mobile");
 				this.#callbacks.onToggleMobile?.(mobile);
 			},
-		};
-
-		return actions[code];
-	}
-
-	#getLegendAction(code) {
-		const actions = {
-			ArrowRight: () => {
-				this.#legendWrapperEl?.style.setProperty(
-					"--width",
-					String(this.#stepValue("legendWidth", 1)),
-				);
+			KeyT: () => {
+				this.#callbacks.onEditTitle?.();
 			},
-			ArrowLeft: () => {
-				this.#legendWrapperEl?.style.setProperty(
-					"--width",
-					String(this.#stepValue("legendWidth", -1)),
-				);
-			},
-			ArrowUp: () => this.#updateLegendCols(1),
-			ArrowDown: () => this.#updateLegendCols(-1),
 			KeyR: () => {
-				this.#legendWrapperEl?.style.setProperty("--place", this.#cyclePlace());
+				this.#callbacks.onReset?.();
 			},
-			KeyM: () => {
-				const next = this.#settings.legendMode === "flex" ? "block" : "flex";
-				this.#settings.legendMode = next;
-				this.#legendListEl?.style.setProperty("--mode", next);
-			},
-			Equal: () => {
-				this.#legendWrapperEl?.style.setProperty(
-					"--zoom",
-					String(this.#stepValue("legendZoom", 1)),
-				);
-			},
-			Minus: () => {
-				this.#legendWrapperEl?.style.setProperty(
-					"--zoom",
-					String(this.#stepValue("legendZoom", -1)),
-				);
-			},
+			Digit1: () => this.#setLegendPlace(0),
+			Digit2: () => this.#setLegendPlace(1),
+			Digit3: () => this.#setLegendPlace(2),
+			Digit4: () => this.#setLegendPlace(3),
 		};
 
 		return actions[code];

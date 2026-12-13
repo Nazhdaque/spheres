@@ -11,6 +11,30 @@
 	box-sizing: border-box;
 }
 
+* {
+	scrollbar-width: thin;
+	scrollbar-color: oklch(from var(--indigo-500) l c h / 0.45) transparent;
+}
+
+::-webkit-scrollbar {
+	width: 6px;
+	height: 6px;
+}
+
+::-webkit-scrollbar-track {
+	background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+	border-radius: 999px;
+	background-color: oklch(from var(--indigo-500) l c h / 0.45);
+	transition: background-color 0.2s ease;
+}
+
+::-webkit-scrollbar-thumb:hover {
+	background-color: oklch(from var(--indigo-500) l c h / 0.75);
+}
+
 ::selection {
 	background-color: oklch(from var(--pink-500) l c h / 0.66);
 }
@@ -33,25 +57,46 @@ body {
 			oklch(0 0 0 / 0.95) 100%
 		),
 		var(--bg-color);
+	background-repeat: no-repeat;
+	background-attachment: fixed;
+}
+
+body[data-custom-bg] {
+	background: var(--bg-color);
+}
+
+body[data-custom-bg]::before {
+	content: "";
+	position: fixed;
+	inset: 0;
+	z-index: -1;
+	pointer-events: none;
+	background-image: var(--custom-bg-image);
+	background-size: cover;
+	background-position: center;
+	background-repeat: no-repeat;
+	filter: brightness(var(--bg-brightness, 1));
+	transition: filter 0.2s ease;
 }
 
 body[data-mobile] {
 	padding: 1.25rem;
-	gap: 1.5rem;
+	gap: 1.25rem;
+	overflow-x: clip;
 	grid-template-columns: minmax(0, 1fr);
 	grid-template-areas:
 		"spheres"
 		"legend";
-	grid-template-rows: 1fr auto;
+	grid-template-rows: minmax(0, 1fr) auto;
 	align-items: center;
 }
 
-body[data-mobile]:has(.logo) {
+body[data-mobile]:has(.logo:not([hidden])) {
 	grid-template-areas:
 		"logo"
 		"spheres"
 		"legend";
-	grid-template-rows: auto 1fr auto;
+	grid-template-rows: auto minmax(0, 1fr) auto;
 }
 
 ul {
@@ -63,14 +108,24 @@ ul {
 }
 
 .logo {
+	--logo-zoom: 1;
+
 	position: fixed;
 	inset: 2rem;
-	width: fit-content;
-	height: fit-content;
+	width: auto;
+	height: auto;
 	place-self: var(--place, start);
-	max-width: 10em;
+	max-width: calc(10em * var(--logo-zoom));
+	max-height: calc(4.5em * var(--logo-zoom));
 	object-fit: contain;
 	z-index: 998;
+	transition:
+		max-width 0.2s ease,
+		max-height 0.2s ease;
+}
+
+.logo[hidden] {
+	display: none;
 }
 
 body:not([data-mobile]):has(.legend[style*="--place: start start"]) .logo {
@@ -82,7 +137,8 @@ body[data-mobile] .logo {
 	position: static;
 	inset: auto;
 	place-self: start;
-	max-width: 8em;
+	max-width: calc(8em * var(--logo-zoom));
+	max-height: calc(3.5em * var(--logo-zoom));
 }
 
 .drop-overlay {

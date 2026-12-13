@@ -44,6 +44,16 @@ body[data-mobile] .legend {
 	font-size: 1em;
 	font-weight: 400;
 	text-wrap: balance;
+	cursor: text;
+}
+
+.legend h1:empty::before {
+	content: "Введите заголовок…";
+	opacity: 0.45;
+}
+
+.legend h1:focus-visible {
+	outline: none;
 }
 
 .legend h1:after {
@@ -69,10 +79,7 @@ body[data-mobile] .legend {
 }
 
 body[data-mobile] .legend ul {
-	display: flex;
-	flex-wrap: wrap;
 	gap: 0.5em 1.25em;
-	columns: auto;
 }
 
 /* ==========================================================================
@@ -91,7 +98,7 @@ body[data-mobile] .legend ul {
 	pointer-events: auto;
 }
 
-body[data-mobile] .legend li {
+.legend ul[style*="--mode: flex"] li {
 	margin-bottom: 0;
 }
 

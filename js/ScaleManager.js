@@ -12,6 +12,13 @@ export default class ScaleManager {
 		overlap: "--overlap-ratio",
 	});
 
+	static #DEFAULTS = Object.freeze({
+		minScreenSize: 2.33,
+		maxScreenSize: 12.52,
+		minPositiveValue: 0.0001,
+		maxOverlapCap: 0.85,
+	});
+
 	#container;
 	#spheres = [];
 	#values = [];
@@ -42,14 +49,14 @@ export default class ScaleManager {
 		return item ? (this.#elementMap.get(item) ?? null) : null;
 	}
 
-	applyOverlap(desiredOverlap, { wide = false, maxCap = 0.85 } = {}) {
+	applyOverlap(
+		desiredOverlap,
+		{ wide = false, maxCap = ScaleManager.#DEFAULTS.maxOverlapCap } = {},
+	) {
 		if (!this.#container) return desiredOverlap;
 
 		if (wide || this.#spheres.length <= 1) {
-			this.#container.style.setProperty(
-				ScaleManager.#PROPS.overlap,
-				String(desiredOverlap),
-			);
+			this.#setProp(ScaleManager.#PROPS.overlap, desiredOverlap);
 			return desiredOverlap;
 		}
 
@@ -59,10 +66,7 @@ export default class ScaleManager {
 		const viewportWidth = document.documentElement.clientWidth - metrics.padX;
 
 		if (restDiameter <= 0 || viewportWidth <= 0) {
-			this.#container.style.setProperty(
-				ScaleManager.#PROPS.overlap,
-				String(desiredOverlap),
-			);
+			this.#setProp(ScaleManager.#PROPS.overlap, desiredOverlap);
 			return desiredOverlap;
 		}
 
@@ -71,21 +75,25 @@ export default class ScaleManager {
 		const effectiveOverlap = Math.max(desiredOverlap, clampedMin);
 		const rounded = Math.round(effectiveOverlap * 1000) / 1000;
 
-		this.#container.style.setProperty(
-			ScaleManager.#PROPS.overlap,
-			String(rounded),
-		);
+		this.#setProp(ScaleManager.#PROPS.overlap, rounded);
 		return rounded;
+	}
+
+	#setProp(name, val) {
+		this.#container.style.setProperty(name, String(val));
 	}
 
 	#getMetrics() {
 		if (this.#metricsCache) return this.#metricsCache;
 
+		const { minScreenSize, maxScreenSize } = ScaleManager.#DEFAULTS;
 		const containerStyle = getComputedStyle(this.#container);
 		const minSize =
-			parseFloat(containerStyle.getPropertyValue("--min-screen-size")) || 2.33;
+			parseFloat(containerStyle.getPropertyValue("--min-screen-size")) ||
+			minScreenSize;
 		const maxSize =
-			parseFloat(containerStyle.getPropertyValue("--max-screen-size")) || 12.52;
+			parseFloat(containerStyle.getPropertyValue("--max-screen-size")) ||
+			maxScreenSize;
 		const remPx =
 			parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
 
@@ -137,6 +145,7 @@ export default class ScaleManager {
 
 	#calculateScale() {
 		const { value, min, max } = ScaleManager.#PROPS;
+		const { minPositiveValue } = ScaleManager.#DEFAULTS;
 		const spheres = Array.from(this.#container.children);
 		if (!spheres.length) return [];
 
@@ -146,7 +155,7 @@ export default class ScaleManager {
 
 		for (const li of spheres) {
 			const raw = parseFloat(li.style.getPropertyValue(value));
-			const val = Number.isNaN(raw) || raw <= 0 ? 0.0001 : raw;
+			const val = Number.isNaN(raw) || raw <= 0 ? minPositiveValue : raw;
 			values.push(val);
 			if (val < minVal) minVal = val;
 			if (val > maxVal) maxVal = val;
@@ -156,8 +165,8 @@ export default class ScaleManager {
 		this.#minVal = minVal;
 		this.#maxVal = maxVal;
 
-		this.#container.style.setProperty(min, String(minVal));
-		this.#container.style.setProperty(max, String(maxVal));
+		this.#setProp(min, minVal);
+		this.#setProp(max, maxVal);
 		return spheres;
 	}
 

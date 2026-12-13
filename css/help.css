@@ -35,11 +35,9 @@
 }
 
 .help-modal:focus-visible {
-	--outline-offset: 5px;
-
 	outline: 3px solid var(--indigo-500);
-	outline-offset: var(--outline-offset);
-	border-radius: calc(var(--rad) + var(--outline-offset));
+	outline-offset: 5px;
+	border-radius: var(--rad);
 }
 
 .help-modal__close {

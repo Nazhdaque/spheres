@@ -1,17 +1,21 @@
 import "../css/style.css";
 import { settings } from "./settings.js";
-import DataParser, { ParseError } from "./DataParser.js";
+import { ParseError } from "./DataParser.js";
+import DataSource from "./DataSource.js";
 import DomRenderer from "./DomRenderer.js";
 import ScaleManager from "./ScaleManager.js";
 import Lumen from "./Lumen.js";
 import DropZone from "./DropZone.js";
-import UrlCodec from "./UrlCodec.js";
+import MediaController from "./MediaController.js";
+import TitleEditor from "./TitleEditor.js";
 import { initAccessibility } from "./KeyboardNavigation.js";
 
 class App {
 	static #SELECTORS = Object.freeze({
 		spheres: ".spheres",
-		legendContainer: ".legend",
+		legend: ".legend",
+		legendTitle: ".legend h1",
+		logo: ".logo",
 	});
 
 	static #CLASSES = Object.freeze({
@@ -21,19 +25,21 @@ class App {
 	});
 
 	#rootEl;
-	#settings;
-	#currentSettings = null;
-	#defaultDocTitle = document.title;
-	#legendWrapper = null;
-	#legendList = null;
-	#container = null;
-	#scaleManager = null;
-	#lumen = null;
-	#a11y = null;
+	#baseSettings;
+	#state = null;
+	#defaultTitle = document.title;
+
+	#dataSource;
+	#media = null;
 	#dropZone = null;
+	#titleEditor = new TitleEditor();
+
+	#dom = { legend: null, legendList: null, spheres: null };
+	#view = { scale: null, lumen: null, a11y: null };
 	#hoveredPair = null;
-	#abortCtrl = null;
-	#fetchCtrl = null;
+
+	#appAbortCtrl = null;
+	#mobilePinned = false;
 	#mobileQuery = window.matchMedia("(width <= 992px)");
 
 	constructor(selector, cfg) {
@@ -41,235 +47,213 @@ class App {
 		if (!root) throw new Error(`Root element "${selector}" not found`);
 
 		this.#rootEl = root;
-		this.#settings = cfg;
+		this.#baseSettings = cfg;
+		this.#dataSource = new DataSource(cfg.dataUrl);
 	}
 
 	async init() {
-		this.#abortCtrl?.abort();
-		this.#abortCtrl = new AbortController();
-		const { signal } = this.#abortCtrl;
+		this.#appAbortCtrl?.abort();
+		this.#appAbortCtrl = new AbortController();
+		const { signal } = this.#appAbortCtrl;
+
+		this.#media?.destroy();
+		this.#media = new MediaController(App.#SELECTORS.logo);
 
 		this.#dropZone?.destroy();
 		this.#dropZone = new DropZone(window, {
-			onData: raw => this.#renderRaw(raw, { syncUrl: true }),
-			onError: err => this.#handleError(err),
+			onData: raw => this.#handleIncomingRaw(raw),
+			onImage: file => this.#media.handleImageFile(file),
+			onError: err => this.#logError(err),
 		});
 
-		this.#bindEvents(signal);
+		this.#bindRootEvents(signal);
+		this.#bindViewportEvents(signal);
 
-		window.addEventListener("hashchange", () => this.#loadInitial(), {
-			signal,
+		await this.#runSafely(async () => {
+			const parsed = await this.#dataSource.loadInitial();
+			this.#mount(parsed);
 		});
-		window.addEventListener(
-			"resize",
-			() => {
-				this.#scaleManager?.invalidateMetrics();
-				this.#syncLayout();
-			},
-			{ passive: true, signal },
-		);
-		this.#mobileQuery.addEventListener(
-			"change",
-			e => {
-				if (!this.#currentSettings) return;
-				this.#currentSettings.mobile = e.matches;
-				this.#applyMobileState();
-			},
-			{ signal },
-		);
-
-		await this.#loadInitial();
 	}
 
 	destroy() {
-		this.#fetchCtrl?.abort();
-		this.#fetchCtrl = null;
-		this.#abortCtrl?.abort();
-		this.#abortCtrl = null;
+		this.#dataSource.abort();
+		this.#appAbortCtrl?.abort();
+		this.#appAbortCtrl = null;
+
+		this.#teardownView();
 		this.#dropZone?.destroy();
+		this.#media?.destroy();
+
 		this.#dropZone = null;
-		this.#lumen?.destroy();
-		this.#lumen = null;
-		this.#a11y?.destroy();
-		this.#a11y = null;
-		this.#hoveredPair = null;
+		this.#media = null;
 		this.#rootEl.replaceChildren();
-		document.title = this.#defaultDocTitle;
+		document.title = this.#defaultTitle;
 	}
 
-	async #loadInitial() {
-		this.#fetchCtrl?.abort();
-
-		try {
-			const fromUrl = await UrlCodec.decode(location.hash);
-			if (fromUrl) {
-				this.#mount(DataParser.parseTSV(fromUrl));
-				return;
-			}
-		} catch {
-			history.replaceState(null, "", location.pathname + location.search);
-		}
-
-		await this.#loadDefault();
-	}
-
-	async #loadDefault() {
-		this.#fetchCtrl?.abort();
-		const ctrl = new AbortController();
-		this.#fetchCtrl = ctrl;
-
-		try {
-			const response = await fetch(this.#settings.dataUrl, {
-				signal: ctrl.signal,
-			});
-			if (!response.ok) {
-				throw new ParseError(
-					`HTTP ${response.status}: ${this.#settings.dataUrl}`,
-				);
-			}
-
-			const contentType = response.headers.get("content-type") ?? "";
-			if (contentType.includes("text/html")) {
-				throw new ParseError(`Файл не найден: ${this.#settings.dataUrl}`);
-			}
-
-			const tsvText = await response.text();
-			this.#mount(DataParser.parseTSV(tsvText));
-		} catch (error) {
-			if (error?.name !== "AbortError") {
-				this.#handleError(error);
-			}
-		} finally {
-			if (this.#fetchCtrl === ctrl) {
-				this.#fetchCtrl = null;
-			}
-		}
-	}
-
-	async #renderRaw(raw, { syncUrl = false } = {}) {
-		this.#fetchCtrl?.abort();
-
-		try {
-			const parsedData = DataParser.parseTSV(raw);
-			this.#mount(parsedData);
-
-			if (syncUrl) {
-				try {
-					const hash = await UrlCodec.encode(raw);
-					const nextUrl = hash ?? location.pathname + location.search;
-					history.replaceState(null, "", nextUrl);
-				} catch {}
-			}
-		} catch (error) {
-			this.#handleError(error);
-		}
-	}
-
-	#mount(parsedData) {
-		this.#lumen?.destroy();
-		this.#a11y?.destroy();
+	#teardownView() {
+		this.#titleEditor.cancel();
+		this.#view.lumen?.destroy();
+		this.#view.a11y?.destroy();
+		this.#view = { scale: null, lumen: null, a11y: null };
 		this.#hoveredPair = null;
+	}
 
-		const initialMobile =
-			parsedData.meta.mobile ??
-			this.#settings.mobile ??
-			this.#mobileQuery.matches;
+	async #handleIncomingRaw(raw) {
+		await this.#runSafely(async () => {
+			const parsed = await this.#dataSource.parseAndSync(raw, {
+				syncUrl: true,
+			});
+			this.#mount(parsed);
+		});
+	}
 
-		this.#currentSettings = {
-			...this.#settings,
-			...parsedData.meta,
-			mobile: Boolean(initialMobile),
+	#mount(parsed) {
+		this.#teardownView();
+
+		const explicitMobile = parsed.meta.mobile ?? this.#baseSettings.mobile;
+		this.#mobilePinned = explicitMobile !== null;
+
+		this.#state = {
+			...this.#baseSettings,
+			...parsed.meta,
+			mobile: Boolean(explicitMobile ?? this.#mobileQuery.matches),
 		};
 
-		const renderResult = DomRenderer.render(
-			parsedData,
-			this.#rootEl,
-			this.#currentSettings,
+		const rendered = DomRenderer.render(parsed, this.#rootEl, this.#state);
+		const { cols, width, mode, avgLen } = rendered.legendLayout;
+
+		Object.assign(this.#state, {
+			legendCols: cols,
+			legendWidth: width,
+			legendMode: mode,
+			_legendAvgLen: avgLen,
+		});
+
+		document.title = rendered.title || this.#defaultTitle;
+
+		this.#dom = {
+			legend: rendered.legendWrapper,
+			legendList: rendered.legendList,
+			spheres: rendered.spheresContainer,
+		};
+
+		this.#view.scale = new ScaleManager(
+			this.#dom.spheres,
+			rendered.legendItems,
 		);
-
-		if (renderResult.effectiveCols !== undefined) {
-			this.#currentSettings.legendCols = renderResult.effectiveCols;
-		}
-
-		document.title = renderResult.title || this.#defaultDocTitle;
-
-		this.#legendWrapper = renderResult.legendWrapper;
-		this.#legendList = renderResult.legendList;
-		this.#container = renderResult.spheresContainer;
-
-		this.#scaleManager = new ScaleManager(
-			this.#container,
-			renderResult.legendItems,
-		);
-		this.#applyMobileState();
-
-		this.#lumen = new Lumen(this.#container, {
+		this.#view.lumen = new Lumen(this.#dom.spheres, {
 			ease: 0.08,
 			limits: { min: 0.05, max: 0.95 },
 		});
-
-		this.#a11y = initAccessibility({
+		this.#view.a11y = initAccessibility({
 			spheres: App.#SELECTORS.spheres,
-			legend: App.#SELECTORS.legendContainer,
-			spheresEl: this.#container,
-			legendWrapperEl: this.#legendWrapper,
-			legendListEl: this.#legendList,
-			settings: this.#currentSettings,
+			legend: App.#SELECTORS.legend,
+			spheresEl: this.#dom.spheres,
+			legendWrapperEl: this.#dom.legend,
+			legendListEl: this.#dom.legendList,
+			settings: this.#state,
+			media: this.#media,
 			onReverse: () => this.#handleReverse(),
-			onOverlapChange: desired => this.#syncLayout(desired),
-			onToggleWide: () => this.#syncLayout(),
-			onToggleMobile: () => this.#applyMobileState(),
+			onOverlapChange: desired => this.#applyOverlap(desired),
+			onToggleWide: () => this.#applyOverlap(),
+			onToggleMobile: () => {
+				this.#mobilePinned = true;
+				this.#refreshLayout({ resetScroll: true });
+			},
+			onEditTitle: () => this.#startTitleEdit(),
 			onClearPins: () => this.#clearAllPins(),
-			onReset: () => this.#handleReset(),
+			onReset: () => this.#resetAll(),
 		});
+
+		this.#refreshLayout({ checkCollision: true, resetScroll: true });
 	}
 
-	#applyMobileState() {
-		if (!this.#currentSettings) return;
-		document.body.toggleAttribute(
-			"data-mobile",
-			Boolean(this.#currentSettings.mobile),
+	#refreshLayout({ checkCollision = false, resetScroll = false } = {}) {
+		if (!this.#state || !this.#view.scale) return;
+
+		if (checkCollision && !this.#mobilePinned) {
+			this.#state.mobile = this.#shouldUseMobile();
+		}
+
+		document.body.toggleAttribute("data-mobile", Boolean(this.#state.mobile));
+		DomRenderer.fitLegendBounds(this.#dom.legend);
+		this.#view.scale.invalidateMetrics();
+		this.#applyOverlap();
+
+		if (resetScroll) {
+			this.#resetSpheresScroll();
+		}
+	}
+
+	#shouldUseMobile() {
+		if (this.#mobileQuery.matches) return true;
+		if (!this.#dom.legend || !this.#dom.spheres) return false;
+
+		document.body.removeAttribute("data-mobile");
+		const legendRect = this.#dom.legend.getBoundingClientRect();
+		const spheresRect = this.#dom.spheres.getBoundingClientRect();
+		const gap = 16;
+
+		return (
+			legendRect.left < spheresRect.right + gap &&
+			legendRect.right > spheresRect.left - gap &&
+			legendRect.top < spheresRect.bottom + gap &&
+			legendRect.bottom > spheresRect.top - gap
 		);
-		this.#scaleManager?.invalidateMetrics();
-		this.#syncLayout();
 	}
 
-	#syncLayout(desiredOverlap = this.#currentSettings?.overlapRatio) {
-		if (!this.#scaleManager || !this.#currentSettings) return desiredOverlap;
+	#applyOverlap(desired = this.#state?.overlapRatio) {
+		if (!this.#view.scale || !this.#state) return desired;
 
-		const isWide = Boolean(this.#currentSettings.wide);
+		const isWide = Boolean(this.#state.wide || this.#state.mobile);
 		document.body.toggleAttribute("data-wide", isWide);
 
-		return this.#scaleManager.applyOverlap(desiredOverlap, {
-			wide: isWide,
+		return this.#view.scale.applyOverlap(desired, { wide: isWide });
+	}
+
+	#resetSpheresScroll() {
+		const container = this.#dom.spheres;
+		if (!container || !this.#state) return;
+
+		const isReverse = Boolean(this.#state.reverse);
+		requestAnimationFrame(() => {
+			container.scrollLeft = isReverse ? container.scrollWidth : 0;
 		});
+	}
+
+	#startTitleEdit() {
+		if (!this.#dom.legend || !this.#state) return;
+
+		this.#titleEditor.start(
+			this.#dom.legend,
+			this.#state.title ?? "",
+			(applied, saved) => {
+				this.#state.title = applied;
+				document.title = applied || this.#defaultTitle;
+				this.#refreshLayout({ checkCollision: true });
+				if (saved) {
+					this.#dataSource.updateTitleInUrl(applied);
+				}
+			},
+		);
 	}
 
 	#handleReverse() {
-		DomRenderer.reverseLegend(this.#legendList);
-		this.#scaleManager.syncLegend(this.#legendList.children);
+		DomRenderer.reverseLegend(this.#dom.legendList);
+		this.#view.scale?.syncLegend(this.#dom.legendList.children);
+		this.#resetSpheresScroll();
 	}
 
 	#setHoverPair(pair) {
 		if (this.#hoveredPair === pair) return;
 
 		const { activeSphere, activeLegend } = App.#CLASSES;
-		if (this.#hoveredPair) {
-			this.#hoveredPair.sphere?.classList.remove(activeSphere);
-			this.#hoveredPair.legend?.classList.remove(activeLegend);
-		}
+		this.#hoveredPair?.sphere?.classList.remove(activeSphere);
+		this.#hoveredPair?.legend?.classList.remove(activeLegend);
 
 		this.#hoveredPair = pair;
-		if (pair) {
-			pair.sphere?.classList.add(activeSphere);
-			pair.legend?.classList.add(activeLegend);
-		}
-	}
-
-	#togglePinned(pair) {
-		const { pinned } = App.#CLASSES;
-		pair.sphere?.classList.toggle(pinned);
-		pair.legend?.classList.toggle(pinned);
+		pair?.sphere?.classList.add(activeSphere);
+		pair?.legend?.classList.add(activeLegend);
 	}
 
 	#clearAllPins() {
@@ -279,21 +263,23 @@ class App {
 		}
 	}
 
-	#handleReset() {
-		this.#setHoverPair(null);
+	async #resetAll() {
+		this.#teardownView();
+		this.#media?.reset();
 		if (location.hash) {
 			history.replaceState(null, "", location.pathname + location.search);
 		}
-		this.#loadDefault();
+
+		await this.#runSafely(async () => {
+			const parsed = await this.#dataSource.loadDefault();
+			this.#mount(parsed);
+		});
 	}
 
-	#bindEvents(signal) {
+	#bindRootEvents(signal) {
 		this.#rootEl.addEventListener(
 			"mouseover",
-			e => {
-				if (!this.#scaleManager) return;
-				this.#setHoverPair(this.#scaleManager.getPair(e.target));
-			},
+			e => this.#setHoverPair(this.#view.scale?.getPair(e.target) ?? null),
 			{ signal },
 		);
 
@@ -301,10 +287,8 @@ class App {
 			"mouseout",
 			e => {
 				if (!this.#hoveredPair) return;
-				const nextPair = this.#scaleManager?.getPair(e.relatedTarget) ?? null;
-				if (nextPair !== this.#hoveredPair) {
-					this.#setHoverPair(nextPair);
-				}
+				const next = this.#view.scale?.getPair(e.relatedTarget) ?? null;
+				if (next !== this.#hoveredPair) this.#setHoverPair(next);
 			},
 			{ signal },
 		);
@@ -312,17 +296,57 @@ class App {
 		this.#rootEl.addEventListener(
 			"click",
 			e => {
-				const pair = this.#scaleManager?.getPair(e.target);
-				if (pair) this.#togglePinned(pair);
+				if (e.target.closest(App.#SELECTORS.legendTitle)) {
+					this.#startTitleEdit();
+					return;
+				}
+				const pair = this.#view.scale?.getPair(e.target);
+				if (pair) {
+					const { pinned } = App.#CLASSES;
+					pair.sphere?.classList.toggle(pinned);
+					pair.legend?.classList.toggle(pinned);
+				}
 			},
 			{ signal },
 		);
 	}
 
-	#handleError(err) {
+	#bindViewportEvents(signal) {
+		window.addEventListener(
+			"hashchange",
+			() =>
+				this.#runSafely(async () => {
+					const parsed = await this.#dataSource.loadInitial();
+					this.#mount(parsed);
+				}),
+			{ signal },
+		);
+
+		window.addEventListener(
+			"resize",
+			() => this.#refreshLayout({ checkCollision: true, resetScroll: true }),
+			{ passive: true, signal },
+		);
+
+		this.#mobileQuery.addEventListener(
+			"change",
+			() => this.#refreshLayout({ checkCollision: true, resetScroll: true }),
+			{ signal },
+		);
+	}
+
+	async #runSafely(fn) {
+		try {
+			await fn();
+		} catch (error) {
+			this.#logError(error);
+		}
+	}
+
+	#logError(err) {
 		if (err instanceof ParseError) {
 			console.error(`[${err.name}] ${err.message}`, err.details);
-		} else {
+		} else if (err?.name !== "AbortError") {
 			console.error(err);
 		}
 	}

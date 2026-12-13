@@ -1,5 +1,5 @@
 import Papa from "papaparse";
-import { LEGEND_PLACES, LEGEND_MODES } from "./settings.js";
+import { LEGEND_PLACES, LEGEND_MODES, SETTING_RANGES } from "./settings.js";
 
 export class ParseError extends Error {
 	constructor(message, details = []) {
@@ -13,6 +13,14 @@ export default class DataParser {
 	static #META_PATTERN = /^settings\s*=\s*\{([\s\S]*)\}\s*;?$/;
 	static #PAIR_PATTERN =
 		/([a-zA-Z_$][\w$]*)\s*:\s*(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|([a-zA-Z0-9_.$-]+))/g;
+	static #VALUE_PATTERN = /^([^\d+-]*?)([+-]?\d[\d\s\u00A0]*(?:[.,]\d+)?)(.*)$/;
+
+	static #MULTIPLIERS = Object.freeze([
+		{ pattern: /^(?:трлн\.?|t)$/i, factor: 1e12 },
+		{ pattern: /^(?:млрд\.?|b)$/i, factor: 1e9 },
+		{ pattern: /^(?:млн\.?|m)$/i, factor: 1e6 },
+		{ pattern: /^(?:тыс\.?|k)$/i, factor: 1e3 },
+	]);
 
 	static #BOOL_KEYS = new Set([
 		"logScale",
@@ -20,13 +28,9 @@ export default class DataParser {
 		"layerOrder",
 		"wide",
 		"mobile",
+		"compact",
 	]);
-	static #NUM_KEYS = new Set([
-		"overlapRatio",
-		"legendWidth",
-		"legendCols",
-		"legendZoom",
-	]);
+	static #NUM_KEYS = new Set(Object.keys(SETTING_RANGES));
 	static #ENUM_SCHEMA = Object.freeze({
 		legendPlace: new Set(LEGEND_PLACES),
 		legendMode: new Set(LEGEND_MODES),
@@ -37,8 +41,7 @@ export default class DataParser {
 			throw new ParseError("Пустые данные TSV");
 		}
 
-		const normalized = tsvString.trim();
-		const { data, errors } = Papa.parse(normalized, {
+		const { data, errors } = Papa.parse(tsvString.trim(), {
 			delimiter: "\t",
 			skipEmptyLines: "greedy",
 		});
@@ -51,20 +54,17 @@ export default class DataParser {
 		const { meta, rows } = this.#extractMeta(data ?? []);
 		const items = [];
 
-		for (const parts of rows) {
-			const color = (parts[0] ?? "").trim();
-			const rawValue = (parts[1] ?? "").trim();
-			const legend = (parts[2] ?? "").trim();
+		for (const [rawColor = "", rawValue = "", rawLegend = ""] of rows) {
+			const trimmedValue = rawValue.trim();
+			if (!trimmedValue) continue;
 
-			if (!rawValue) continue;
-
-			const parsedValue = parseFloat(rawValue.replace(",", "."));
-			if (Number.isNaN(parsedValue)) continue;
+			const parsedItem = this.#parseValueCell(trimmedValue);
+			if (!parsedItem) continue;
 
 			items.push({
-				color: color || "#888888",
-				value: parsedValue,
-				legend,
+				color: rawColor.trim() || "#888888",
+				legend: rawLegend.trim(),
+				...parsedItem,
 			});
 		}
 
@@ -75,13 +75,50 @@ export default class DataParser {
 		return { items, meta };
 	}
 
+	static #parseValueCell(rawCell) {
+		const match = rawCell.match(this.#VALUE_PATTERN);
+		if (!match) return null;
+
+		const [, rawPrefix, rawNum, rawSuffix] = match;
+		const baseValue = parseFloat(
+			rawNum.replace(/[\s\u00A0]+/g, "").replace(",", "."),
+		);
+
+		if (!Number.isFinite(baseValue)) return null;
+
+		const prefix = rawPrefix.trim();
+		const hasLeadingSpace = /^\s/.test(rawSuffix);
+		const suffix = rawSuffix.trim();
+		const value = baseValue * this.#resolveMultiplier(suffix);
+
+		return {
+			value,
+			baseValue,
+			rawText: rawCell,
+			prefix,
+			suffix,
+			hasUnit: suffix.length > 0,
+			multilineUnit: hasLeadingSpace && suffix.length > 0,
+		};
+	}
+
+	static #resolveMultiplier(suffix) {
+		if (!suffix) return 1;
+		const firstWord = suffix.split(/\s+/)[0];
+		return (
+			this.#MULTIPLIERS.find(({ pattern }) => pattern.test(firstWord))
+				?.factor ?? 1
+		);
+	}
+
 	static #extractMeta(data) {
 		const meta = {};
 		const rows = [];
 
 		for (const row of data) {
-			const singleCell = this.#getSingleNonEmptyCell(row);
-			const match = singleCell?.match(this.#META_PATTERN);
+			const nonEmpty = row.map(cell => (cell ?? "").trim()).filter(Boolean);
+			const match =
+				nonEmpty.length === 1 ? nonEmpty[0].match(this.#META_PATTERN) : null;
 
 			if (match) {
 				Object.assign(meta, this.#parseSettings(match[1]));
@@ -93,17 +130,6 @@ export default class DataParser {
 		return { meta, rows };
 	}
 
-	static #getSingleNonEmptyCell(row) {
-		let candidate = null;
-		for (let i = 0; i < row.length; i++) {
-			const cell = (row[i] ?? "").trim();
-			if (!cell) continue;
-			if (candidate !== null) return null;
-			candidate = cell;
-		}
-		return candidate;
-	}
-
 	static #parseSettings(body) {
 		const result = {};
 		let matchedAny = false;
@@ -111,29 +137,22 @@ export default class DataParser {
 		for (const match of body.matchAll(this.#PAIR_PATTERN)) {
 			matchedAny = true;
 			const [, key, dqVal, sqVal, bareVal] = match;
-			const rawVal = dqVal ?? sqVal ?? bareVal ?? "";
-			const val = rawVal.replace(/\\(["'\\])/g, "$1").trim();
+			const val = (dqVal ?? sqVal ?? bareVal ?? "")
+				.replace(/\\(["'\\])/g, "$1")
+				.trim();
 
 			if (key === "title") {
 				result.title = val;
-				continue;
-			}
-
-			if (this.#ENUM_SCHEMA[key]?.has(val)) {
+			} else if (this.#ENUM_SCHEMA[key]?.has(val)) {
 				result[key] = val;
-				continue;
-			}
-
-			if (this.#BOOL_KEYS.has(key)) {
+			} else if (this.#BOOL_KEYS.has(key)) {
 				if (val === "true" || val === "1") result[key] = true;
 				else if (val === "false" || val === "0") result[key] = false;
-				continue;
-			}
-
-			if (this.#NUM_KEYS.has(key)) {
+			} else if (this.#NUM_KEYS.has(key)) {
 				const num = Number(val.replace(",", "."));
-				if (!Number.isNaN(num) && Number.isFinite(num)) {
-					result[key] = num;
+				if (Number.isFinite(num)) {
+					const { min, max } = SETTING_RANGES[key];
+					result[key] = Math.min(max, Math.max(min, num));
 				}
 			}
 		}

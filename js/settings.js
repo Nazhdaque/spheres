@@ -1,5 +1,5 @@
 /**
- * @typedef {'start end' | 'end end' | 'end start' | 'start start'} LegendPlace
+ * @typedef {'start start' | 'start end' | 'end end' | 'end start'} LegendPlace
  * @typedef {'block' | 'flex'} LegendMode
  *
  * @typedef {Object} SpheresSettings
@@ -10,36 +10,52 @@
  * @property {boolean} layerOrder
  * @property {boolean} wide
  * @property {boolean | null} mobile
+ * @property {boolean} compact
  * @property {number} overlapRatio
- * @property {number} legendWidth
- * @property {number} legendCols
+ * @property {number | null} legendWidth
+ * @property {number | null} legendCols
  * @property {LegendPlace} legendPlace
- * @property {LegendMode} legendMode
+ * @property {LegendMode | null} legendMode
  * @property {number} legendZoom
  */
 
 export const LEGEND_PLACES = Object.freeze([
+	"start start",
 	"start end",
 	"end end",
 	"end start",
-	"start start",
 ]);
 
 export const LEGEND_MODES = Object.freeze(["block", "flex"]);
 
+export const SETTING_RANGES = Object.freeze({
+	overlapRatio: Object.freeze({ min: -1.5, max: 0.85, step: 0.05 }),
+	legendCols: Object.freeze({ min: 1, max: 8, step: 1 }),
+	legendWidth: Object.freeze({ min: 18, max: 85, step: 5 }),
+	legendZoom: Object.freeze({ min: 0.6, max: 1.6, step: 0.1 }),
+});
+
+export const isTypingTarget = target => {
+	const tag = target?.tagName;
+	return (
+		tag === "INPUT" || tag === "TEXTAREA" || Boolean(target?.isContentEditable)
+	);
+};
+
 /** @type {Readonly<SpheresSettings>} */
 export const settings = Object.freeze({
 	dataUrl: "data.tsv",
-	title: "Colors",
+	title: "",
 	logScale: false,
 	reverse: true,
 	layerOrder: true,
 	wide: false,
 	mobile: null,
+	compact: true,
 	overlapRatio: 0.2,
-	legendWidth: 30,
-	legendCols: 3,
+	legendWidth: null,
+	legendCols: null,
 	legendPlace: "start end",
-	legendMode: "block",
+	legendMode: null,
 	legendZoom: 1,
 });

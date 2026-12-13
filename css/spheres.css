@@ -23,12 +23,28 @@
 	transform: scaleX(calc(1 - var(--is-reverse, 0) * 2));
 }
 
+.spheres > * {
+	flex-shrink: 0;
+}
+
 body[data-mobile] .spheres {
 	grid-area: spheres;
 	--min-screen-size: 2;
 	--max-screen-size: 9.5;
+	width: fit-content;
+	max-width: 100%;
+	justify-self: center;
+	overflow-x: auto;
+	overflow-y: clip;
+	overscroll-behavior-x: contain;
 	align-self: center;
-	padding-block-start: 1.75rem;
+	padding-block: 2.25rem 3.25rem;
+	padding-inline: 0.75rem;
+}
+
+body[data-wide] .spheres {
+	margin-inline: 0;
+	justify-self: safe center;
 }
 
 .spheres > :first-child {
@@ -100,6 +116,7 @@ body[data-mobile] .spheres {
 
 	--scale-factor: calc(var(--max-screen-size) / var(--size));
 	--jump-height: -2.5rem;
+	--font-scale: min(0.16rem, calc(0.76rem / max(1, var(--label-len, 4))));
 
 	position: relative;
 	z-index: calc(
@@ -114,11 +131,13 @@ body[data-mobile] .spheres {
 	aspect-ratio: 1;
 	border-radius: 50%;
 	display: flex;
+	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	padding-left: calc(var(--size) * 0.016rem);
-	padding-top: calc(var(--size) * 0.008rem);
-	font-size: clamp(0.45rem, calc(var(--size) * 0.16rem), 6rem);
+	text-align: center;
+	line-height: 1.05;
+	padding-inline: calc(var(--size) * 0.06rem);
+	font-size: clamp(0.42rem, calc(var(--size) * var(--font-scale)), 6rem);
 
 	background:
 		radial-gradient(
@@ -177,6 +196,13 @@ body[data-mobile] .spheres {
 
 	text-shadow: var(--text-shadow-x) var(--text-shadow-y) var(--text-shadow-blur)
 		oklch(0 0 0 / 0.6);
+}
+
+.sphere__unit {
+	display: block;
+	font-size: 0.62em;
+	font-weight: 400;
+	opacity: 0.9;
 }
 
 body[data-mobile] .spheres > * {
