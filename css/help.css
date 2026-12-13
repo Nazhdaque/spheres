@@ -6,9 +6,9 @@
 
 	position: relative;
 	margin: auto;
-	padding: 1.75rem 2rem;
+	padding: 1.5rem 2rem;
 	width: min(92vw, 56rem);
-	max-height: 88dvh;
+	max-height: 92dvh;
 	overflow-y: auto;
 	border: var(--surface-border);
 	border-radius: var(--rad);
@@ -72,10 +72,13 @@
 }
 
 .help-modal__header {
-	padding-right: 11.5rem;
-	padding-bottom: 1em;
-	margin-bottom: 1.5em;
+	padding-bottom: 0.85em;
+	margin-bottom: 1.15em;
 	border-bottom: var(--surface-divider);
+}
+
+.help-modal__header--top {
+	padding-right: 11.5rem;
 }
 
 .help-modal__header h2 {
@@ -83,14 +86,46 @@
 	font-weight: 400;
 }
 
+.help-modal__intro {
+	margin-bottom: 1.5em;
+}
+
+.help-modal__intro p {
+	font-size: 0.92em;
+	line-height: 1.5;
+	text-wrap: pretty;
+}
+
+.help-modal__intro a {
+	color: oklch(from var(--indigo-500) 0.84 0.14 h);
+	text-decoration: underline;
+	text-underline-offset: 0.22em;
+	transition: color 0.2s ease;
+}
+
+.help-modal__intro a:hover,
+.help-modal__intro a:focus-visible {
+	outline: none;
+	color: white;
+}
+
+.help-modal__intro code {
+	padding: 0.1em 0.4em;
+	border-radius: 0.35em;
+	background-color: oklch(1 0 0 / 0.08);
+	font-family: inherit;
+	font-weight: 400;
+	color: oklch(from white l c h / 0.95);
+}
+
 .help-modal__grid {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-	gap: 1.5rem 2rem;
+	gap: 1.25rem 2rem;
 }
 
 .help-modal__section h3 {
-	margin-bottom: 0.85rem;
+	margin-bottom: 0.65rem;
 	font-size: 0.95em;
 	font-weight: 400;
 	color: oklch(from var(--indigo-500) 0.82 0.14 h);
@@ -98,7 +133,7 @@
 
 .help-modal__list {
 	display: grid;
-	gap: 0.65rem;
+	gap: 0.85rem;
 }
 
 .help-modal__row {

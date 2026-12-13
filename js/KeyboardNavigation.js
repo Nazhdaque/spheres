@@ -1,4 +1,9 @@
-import { LEGEND_PLACES, SETTING_RANGES, isTypingTarget } from "./settings.js";
+import {
+	LEGEND_PLACES,
+	SCALE_MODES,
+	SETTING_RANGES,
+	isTypingTarget,
+} from "./settings.js";
 import DomRenderer from "./DomRenderer.js";
 import HelpModal from "./HelpModal.js";
 
@@ -159,7 +164,7 @@ class LegendNavigation extends ElementNavigation {
 }
 
 class ShortcutController {
-	static #HOLD_KEYS = new Set(["KeyG", "KeyL", "KeyB"]);
+	static #HOLD_KEYS = new Set(["KeyL", "KeyB", "KeyP"]);
 
 	#spheresEl;
 	#legendWrapperEl;
@@ -229,12 +234,16 @@ class ShortcutController {
 		return e.shiftKey || e.altKey || e.ctrlKey || e.metaKey;
 	}
 
-	#isHelpShortcut(e) {
-		if (e.ctrlKey || e.metaKey || e.altKey) return false;
-		return (
-			e.key === "?" ||
-			(!e.shiftKey && (e.code === "Slash" || e.code === "KeyH"))
+	#isNavigationContext(e) {
+		if (!e.code.startsWith("Arrow")) return false;
+		return Boolean(
+			this.#spheresEl?.contains(e.target) ||
+			this.#legendWrapperEl?.contains(e.target),
 		);
+	}
+
+	#isHelpShortcut(e) {
+		return !this.#hasModifier(e) && e.code === "KeyH";
 	}
 
 	#stepValue(key, dir) {
@@ -328,7 +337,7 @@ class ShortcutController {
 		if (!this.#heldKey) return false;
 
 		const combos = {
-			KeyG: {
+			KeyL: {
 				ArrowUp: () => this.#stepLegendZoom(1),
 				Equal: () => this.#stepLegendZoom(1),
 				ArrowDown: () => this.#stepLegendZoom(-1),
@@ -336,13 +345,13 @@ class ShortcutController {
 				ArrowRight: () => this.#updateLegendWidth(1),
 				ArrowLeft: () => this.#updateLegendWidth(-1),
 			},
-			KeyL: {
+			KeyB: {
 				ArrowUp: () => this.#media?.stepLogoZoom(1),
 				Equal: () => this.#media?.stepLogoZoom(1),
 				ArrowDown: () => this.#media?.stepLogoZoom(-1),
 				Minus: () => this.#media?.stepLogoZoom(-1),
 			},
-			KeyB: {
+			KeyP: {
 				ArrowUp: () => this.#media?.stepBgBrightness(1),
 				Equal: () => this.#media?.stepBgBrightness(1),
 				ArrowDown: () => this.#media?.stepBgBrightness(-1),
@@ -372,12 +381,12 @@ class ShortcutController {
 		}
 
 		const releaseActions = {
-			KeyG: () =>
+			KeyL: () =>
 				this.#setLegendMode(
 					this.#settings.legendMode === "flex" ? "block" : "flex",
 				),
-			KeyL: () => this.#media?.toggleLogo(),
-			KeyB: () => this.#media?.toggleBackground(),
+			KeyB: () => this.#media?.toggleLogo(),
+			KeyP: () => this.#media?.toggleBackground(),
 		};
 
 		releaseActions[code]?.();
@@ -417,6 +426,7 @@ class ShortcutController {
 		}
 
 		if (this.#handleHeldCombo(e)) return;
+		if (this.#isNavigationContext(e)) return;
 
 		const action = this.#getAction(e.code);
 		if (!action) return;
@@ -440,8 +450,10 @@ class ShortcutController {
 			ArrowUp: () => this.#updateLegendCols(1),
 			ArrowDown: () => this.#updateLegendCols(-1),
 			KeyS: () => {
-				const on = this.#toggleFlag("logScale");
-				this.#spheresEl.style.setProperty("--log-scale", on ? "1" : "0");
+				const idx = SCALE_MODES.indexOf(this.#settings.scale);
+				const next = SCALE_MODES[(idx + 1) % SCALE_MODES.length];
+				this.#settings.scale = next;
+				this.#spheresEl.dataset.scale = next;
 				this.#callbacks.onOverlapChange?.(this.#settings.overlapRatio);
 			},
 			KeyO: () => {
@@ -482,6 +494,10 @@ export const initAccessibility = config => {
 	const spheresNav = new SpheresNavigation(config.spheres);
 	const legendNav = new LegendNavigation(config.legend);
 	const shortcuts = new ShortcutController({ ...config, helpModal });
+
+	if (config.showOnboarding) {
+		helpModal.showOnboardingIfFirstVisit();
+	}
 
 	return {
 		destroy() {

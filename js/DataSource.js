@@ -2,11 +2,9 @@ import DataParser, { ParseError } from "./DataParser.js";
 import UrlCodec from "./UrlCodec.js";
 
 export default class DataSource {
-	static #META_LINE_RE = /^settings\s*=\s*\{([\s\S]*)\}\s*;?$/;
-	static #TITLE_PAIR_RE = /title\s*:\s*(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')/;
-
 	#defaultUrl;
 	#rawTsv = "";
+	#title = "";
 	#fetchCtrl = null;
 
 	constructor(defaultUrl) {
@@ -24,8 +22,11 @@ export default class DataSource {
 		try {
 			const fromUrl = await UrlCodec.decode(location.hash);
 			if (fromUrl) {
-				const parsed = DataParser.parseTSV(fromUrl);
-				this.#rawTsv = fromUrl;
+				const { tsv, title } = this.#unpackPayload(fromUrl);
+				const parsed = DataParser.parseTSV(tsv);
+				this.#rawTsv = tsv;
+				this.#title = title;
+				if (title) parsed.meta.title = title;
 				return parsed;
 			}
 		} catch {
@@ -54,6 +55,7 @@ export default class DataSource {
 			const tsvText = await response.text();
 			const parsed = DataParser.parseTSV(tsvText);
 			this.#rawTsv = tsvText;
+			this.#title = "";
 			return parsed;
 		} finally {
 			if (this.#fetchCtrl === ctrl) {
@@ -66,9 +68,10 @@ export default class DataSource {
 		this.abort();
 		const parsed = DataParser.parseTSV(rawTsv);
 		this.#rawTsv = rawTsv;
+		this.#title = "";
 
 		if (syncUrl) {
-			await this.#pushHash(rawTsv);
+			await this.#pushHash();
 		}
 
 		return parsed;
@@ -76,41 +79,28 @@ export default class DataSource {
 
 	async updateTitleInUrl(newTitle) {
 		if (!this.#rawTsv) return;
-
-		const escaped = newTitle.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-		const lines = this.#rawTsv.split(/\r?\n/);
-		let hasMeta = false;
-
-		const nextLines = lines.map(line => {
-			const match = line.trim().match(DataSource.#META_LINE_RE);
-			if (!match) return line;
-
-			hasMeta = true;
-			const body = match[1].trim();
-
-			if (DataSource.#TITLE_PAIR_RE.test(body)) {
-				const nextBody = body.replace(
-					DataSource.#TITLE_PAIR_RE,
-					`title: "${escaped}"`,
-				);
-				return `settings = { ${nextBody} }`;
-			}
-
-			const sep = body ? ", " : "";
-			return `settings = { title: "${escaped}"${sep}${body} }`;
-		});
-
-		if (!hasMeta && newTitle) {
-			nextLines.unshift(`settings = { title: "${escaped}" }`);
-		}
-
-		this.#rawTsv = nextLines.join("\n");
-		await this.#pushHash(this.#rawTsv);
+		this.#title = newTitle;
+		await this.#pushHash();
 	}
 
-	async #pushHash(rawText) {
+	#unpackPayload(decoded) {
+		if (decoded.startsWith("{")) {
+			try {
+				const obj = JSON.parse(decoded);
+				if (typeof obj?.tsv === "string") {
+					return { tsv: obj.tsv, title: obj.title ?? "" };
+				}
+			} catch {}
+		}
+		return { tsv: decoded, title: "" };
+	}
+
+	async #pushHash() {
 		try {
-			const hash = await UrlCodec.encode(rawText);
+			const payload = this.#title
+				? JSON.stringify({ tsv: this.#rawTsv, title: this.#title })
+				: this.#rawTsv;
+			const hash = await UrlCodec.encode(payload);
 			const nextUrl = hash ?? location.pathname + location.search;
 			history.replaceState(null, "", nextUrl);
 		} catch {}

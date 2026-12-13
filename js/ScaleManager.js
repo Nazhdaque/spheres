@@ -112,12 +112,12 @@ export default class ScaleManager {
 	}
 
 	#computeTargetDiameters({ minSize, sizeRange, remPx }) {
-		const isLog =
-			this.#container.style.getPropertyValue(ScaleManager.#PROPS.logScale) ===
-			"1";
+		const scaleMode = this.#container.dataset.scale ?? "area";
 
 		const minVal = this.#minVal;
 		const maxVal = this.#maxVal;
+		const sqrtMin = Math.sqrt(minVal);
+		const sqrtRange = Math.sqrt(maxVal) - sqrtMin;
 		const logMin = Math.log(minVal);
 		const logRange = Math.log(maxVal) - logMin;
 		const linRange = maxVal - minVal;
@@ -129,9 +129,11 @@ export default class ScaleManager {
 			const val = this.#values[i];
 			let prop = 0;
 
-			if (isLog && logRange > 0) {
+			if (scaleMode === "area" && sqrtRange > 0) {
+				prop = (Math.sqrt(val) - sqrtMin) / sqrtRange;
+			} else if (scaleMode === "log" && logRange > 0) {
 				prop = (Math.log(val) - logMin) / logRange;
-			} else if (!isLog && linRange > 0) {
+			} else if (scaleMode === "linear" && linRange > 0) {
 				prop = (val - minVal) / linRange;
 			}
 

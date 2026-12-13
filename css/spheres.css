@@ -52,21 +52,29 @@ body[data-wide] .spheres {
 }
 
 /* ==========================================================================
-   3. ВЫЧИСЛЕНИЕ ПРОПОРЦИЙ И ШКАЛЫ (ЛИНЕЙНАЯ / ЛОГАРИФМИЧЕСКАЯ)
+   3. ВЫЧИСЛЕНИЕ ПРОПОРЦИЙ И ШКАЛЫ (ПЛОЩАДЬ / ЛОГАРИФМИЧЕСКАЯ / ЛИНЕЙНАЯ)
    ========================================================================== */
 .spheres > * {
 	--dir-multiplier: calc(1 - var(--is-reverse, 0) * 2);
+	--area-proportion: calc(
+		(sqrt(var(--value)) - sqrt(var(--min))) /
+			(sqrt(var(--max)) - sqrt(var(--min)))
+	);
 	--linear-proportion: calc(
 		(var(--value) - var(--min)) / (var(--max) - var(--min))
 	);
 	--log-proportion: calc(
 		(log(var(--value)) - log(var(--min))) / (log(var(--max)) - log(var(--min)))
 	);
-	--current-proportion: var(--linear-proportion);
+	--current-proportion: var(--area-proportion);
 }
 
-.spheres[style*="--log-scale: 1"] > * {
+.spheres[data-scale="log"] > * {
 	--current-proportion: var(--log-proportion);
+}
+
+.spheres[data-scale="linear"] > * {
+	--current-proportion: var(--linear-proportion);
 }
 
 /* ==========================================================================

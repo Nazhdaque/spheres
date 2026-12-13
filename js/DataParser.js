@@ -1,5 +1,4 @@
 import Papa from "papaparse";
-import { LEGEND_PLACES, LEGEND_MODES, SETTING_RANGES } from "./settings.js";
 
 export class ParseError extends Error {
 	constructor(message, details = []) {
@@ -10,10 +9,8 @@ export class ParseError extends Error {
 }
 
 export default class DataParser {
-	static #META_PATTERN = /^settings\s*=\s*\{([\s\S]*)\}\s*;?$/;
-	static #PAIR_PATTERN =
-		/([a-zA-Z_$][\w$]*)\s*:\s*(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|([a-zA-Z0-9_.$-]+))/g;
-	static #VALUE_PATTERN = /^([^\d+-]*?)([+-]?\d[\d\s\u00A0]*(?:[.,]\d+)?)(.*)$/;
+	static #VALUE_PATTERN =
+		/^([^\d+-]*?)([+-]?\d(?:[\s\u00A0]*\d)*(?:[.,]\d+)?)(.*)$/;
 
 	static #MULTIPLIERS = Object.freeze([
 		{ pattern: /^(?:трлн\.?|t)$/i, factor: 1e12 },
@@ -21,20 +18,6 @@ export default class DataParser {
 		{ pattern: /^(?:млн\.?|m)$/i, factor: 1e6 },
 		{ pattern: /^(?:тыс\.?|k)$/i, factor: 1e3 },
 	]);
-
-	static #BOOL_KEYS = new Set([
-		"logScale",
-		"reverse",
-		"layerOrder",
-		"wide",
-		"mobile",
-		"compact",
-	]);
-	static #NUM_KEYS = new Set(Object.keys(SETTING_RANGES));
-	static #ENUM_SCHEMA = Object.freeze({
-		legendPlace: new Set(LEGEND_PLACES),
-		legendMode: new Set(LEGEND_MODES),
-	});
 
 	static parseTSV(tsvString) {
 		if (!tsvString || typeof tsvString !== "string" || !tsvString.trim()) {
@@ -51,10 +34,9 @@ export default class DataParser {
 			throw new ParseError("Ошибка синтаксиса TSV", fatalErrors);
 		}
 
-		const { meta, rows } = this.#extractMeta(data ?? []);
 		const items = [];
 
-		for (const [rawColor = "", rawValue = "", rawLegend = ""] of rows) {
+		for (const [rawColor = "", rawValue = "", rawLegend = ""] of data ?? []) {
 			const trimmedValue = rawValue.trim();
 			if (!trimmedValue) continue;
 
@@ -72,11 +54,12 @@ export default class DataParser {
 			throw new ParseError("Не найдено корректных строк со значениями");
 		}
 
-		return { items, meta };
+		return { items, meta: {} };
 	}
 
 	static #parseValueCell(rawCell) {
-		const match = rawCell.match(this.#VALUE_PATTERN);
+		const cleaned = rawCell.replace(/[\u200E\u200F\u202A-\u202E]/g, "");
+		const match = cleaned.match(this.#VALUE_PATTERN);
 		if (!match) return null;
 
 		const [, rawPrefix, rawNum, rawSuffix] = match;
@@ -94,7 +77,7 @@ export default class DataParser {
 		return {
 			value,
 			baseValue,
-			rawText: rawCell,
+			rawText: cleaned,
 			prefix,
 			suffix,
 			hasUnit: suffix.length > 0,
@@ -109,58 +92,5 @@ export default class DataParser {
 			this.#MULTIPLIERS.find(({ pattern }) => pattern.test(firstWord))
 				?.factor ?? 1
 		);
-	}
-
-	static #extractMeta(data) {
-		const meta = {};
-		const rows = [];
-
-		for (const row of data) {
-			const nonEmpty = row.map(cell => (cell ?? "").trim()).filter(Boolean);
-			const match =
-				nonEmpty.length === 1 ? nonEmpty[0].match(this.#META_PATTERN) : null;
-
-			if (match) {
-				Object.assign(meta, this.#parseSettings(match[1]));
-			} else {
-				rows.push(row);
-			}
-		}
-
-		return { meta, rows };
-	}
-
-	static #parseSettings(body) {
-		const result = {};
-		let matchedAny = false;
-
-		for (const match of body.matchAll(this.#PAIR_PATTERN)) {
-			matchedAny = true;
-			const [, key, dqVal, sqVal, bareVal] = match;
-			const val = (dqVal ?? sqVal ?? bareVal ?? "")
-				.replace(/\\(["'\\])/g, "$1")
-				.trim();
-
-			if (key === "title") {
-				result.title = val;
-			} else if (this.#ENUM_SCHEMA[key]?.has(val)) {
-				result[key] = val;
-			} else if (this.#BOOL_KEYS.has(key)) {
-				if (val === "true" || val === "1") result[key] = true;
-				else if (val === "false" || val === "0") result[key] = false;
-			} else if (this.#NUM_KEYS.has(key)) {
-				const num = Number(val.replace(",", "."));
-				if (Number.isFinite(num)) {
-					const { min, max } = SETTING_RANGES[key];
-					result[key] = Math.min(max, Math.max(min, num));
-				}
-			}
-		}
-
-		if (!matchedAny && body.trim()) {
-			throw new ParseError("Некорректный объект settings в TSV");
-		}
-
-		return result;
 	}
 }

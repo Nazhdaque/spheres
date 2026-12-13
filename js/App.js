@@ -153,6 +153,7 @@ class App {
 			legendListEl: this.#dom.legendList,
 			settings: this.#state,
 			media: this.#media,
+			showOnboarding: true,
 			onReverse: () => this.#handleReverse(),
 			onOverlapChange: desired => this.#applyOverlap(desired),
 			onToggleWide: () => this.#applyOverlap(),

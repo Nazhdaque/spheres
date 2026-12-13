@@ -180,7 +180,7 @@ export default class DomRenderer {
 
 		const title = (opts.title ?? "").trim();
 		const isReverse = Boolean(opts.reverse);
-		const isLogScale = Boolean(opts.logScale);
+		const scaleMode = opts.scale ?? "area";
 		const layerOrder = Boolean(opts.layerOrder);
 		const isCompact = opts.compact !== false;
 
@@ -208,7 +208,7 @@ export default class DomRenderer {
 
 		const spheresList = document.createElement("ul");
 		spheresList.className = "spheres";
-		spheresList.style.setProperty("--log-scale", isLogScale ? "1" : "0");
+		spheresList.dataset.scale = scaleMode;
 		spheresList.style.setProperty("--is-reverse", isReverse ? "1" : "0");
 		spheresList.style.setProperty("--layer-order", layerOrder ? "1" : "0");
 		if (opts.overlapRatio !== undefined) {
@@ -287,11 +287,9 @@ export default class DomRenderer {
 		].reduce((sum, val) => sum + (parseFloat(val) || 0), 0);
 
 		const listLeft = list.getBoundingClientRect().left;
-		const h1 = legendWrapper.querySelector("h1");
-		const targets = h1 ? [...list.children, h1] : [...list.children];
-
 		let maxRight = listLeft;
-		for (const el of targets) {
+
+		for (const el of list.children) {
 			const { right } = el.getBoundingClientRect();
 			if (right > maxRight) maxRight = right;
 		}
