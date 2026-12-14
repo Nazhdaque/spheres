@@ -11,13 +11,11 @@ export default class DomRenderer {
 	static #LAYOUT = Object.freeze({
 		minViewportPx: 320,
 		defaultViewportPx: 1440,
-		charWidthPx: 8.2,
-		charFactorNarrow: 6.5,
-		markerPaddingPx: 56,
-		containerPaddingPx: 48,
-		innerGutterPx: 40,
-		minColWidthPx: 115,
-		maxColWidthPx: 210,
+		charWidthPx: 7.5,
+		markerPaddingPx: 52,
+		innerGutterPx: 44,
+		minColWidthPx: 105,
+		maxColWidthPx: 220,
 		minAutoWidthVw: 20,
 		maxAutoWidthVw: 64,
 		minFlexWidthVw: 48,
@@ -32,6 +30,27 @@ export default class DomRenderer {
 			this.#LAYOUT.minViewportPx,
 			document.documentElement.clientWidth || this.#LAYOUT.defaultViewportPx,
 		);
+	}
+
+	static getMinColWidth(avgLen = 16) {
+		const L = this.#LAYOUT;
+		return Math.max(
+			L.minColWidthPx,
+			Math.min(
+				L.maxColWidthPx,
+				Math.round(avgLen * L.charWidthPx + L.markerPaddingPx),
+			),
+		);
+	}
+
+	static computeWidthForCols(cols, avgLen = 16) {
+		const L = this.#LAYOUT;
+		const vwPx = this.#getViewportWidth();
+		const colPx = this.getMinColWidth(avgLen);
+		const rawVw = Math.ceil(
+			((colPx * cols + L.innerGutterPx + 12) / vwPx) * 100,
+		);
+		return Math.min(L.maxAutoWidthVw, Math.max(L.minAutoWidthVw, rawVw));
 	}
 
 	static resolveCols(desiredCols, itemCount) {
@@ -69,26 +88,29 @@ export default class DomRenderer {
 		}
 
 		const cols = this.resolveCols(opts.legendCols ?? autoCols, count);
-		const vwPx = this.#getViewportWidth();
 
-		let autoWidth;
-		if (mode === "flex") {
-			autoWidth = Math.min(
-				L.maxFlexWidthVw,
-				Math.max(L.minFlexWidthVw, Math.round(42 + count * 1.1)),
-			);
-		} else {
-			const colPx = avgLen * L.charWidthPx + L.markerPaddingPx;
-			const rawVw = Math.ceil(
-				((colPx * cols + L.containerPaddingPx) / vwPx) * 100,
-			);
-			autoWidth = Math.min(L.maxAutoWidthVw, Math.max(L.minAutoWidthVw, rawVw));
-		}
+		const autoWidth =
+			mode === "flex"
+				? Math.min(
+						L.maxFlexWidthVw,
+						Math.max(L.minFlexWidthVw, Math.round(42 + count * 1.1)),
+					)
+				: this.computeWidthForCols(cols, avgLen);
 
 		const width = opts.legendWidth ?? autoWidth;
 		const maxSafeCols = this.computeMaxSafeCols(count, width, avgLen);
 
 		return { cols, width, mode, maxSafeCols, avgLen };
+	}
+
+	static computeMaxSafeCols(count, widthVw, avgLen = 16) {
+		if (count <= 1) return 1;
+		const L = this.#LAYOUT;
+		const vwPx = this.#getViewportWidth();
+		const availablePx = (widthVw / 100) * vwPx - L.innerGutterPx;
+		const minColPx = this.getMinColWidth(avgLen);
+		const byWidth = Math.max(1, Math.floor(availablePx / minColPx));
+		return Math.min(count, Math.max(1, byWidth));
 	}
 
 	static computeMaxSafeCols(count, widthVw, avgLen = 16) {

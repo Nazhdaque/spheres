@@ -46,6 +46,7 @@ body {
 	display: grid;
 	place-items: center;
 	overflow-x: auto;
+	overflow-y: clip;
 	font-family: Geologica;
 	color: oklch(from white l c h / 0.85);
 	font-weight: 100;
@@ -83,6 +84,7 @@ body[data-mobile] {
 	padding: 1.25rem;
 	gap: 1.25rem;
 	overflow-x: clip;
+	overflow-y: auto;
 	grid-template-columns: minmax(0, 1fr);
 	grid-template-areas:
 		"spheres"

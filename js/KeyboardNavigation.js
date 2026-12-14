@@ -284,8 +284,18 @@ class ShortcutController {
 	#updateLegendCols(dir) {
 		if (!this.#legendListEl) return;
 
-		if (this.#settings.legendMode === "flex") {
+		const wasFlex = this.#settings.legendMode === "flex";
+		if (wasFlex) {
 			this.#setLegendMode("block");
+			const restoredWidth = DomRenderer.computeWidthForCols(
+				this.#settings.legendCols,
+				this.#settings._legendAvgLen,
+			);
+			this.#settings.legendWidth = restoredWidth;
+			this.#legendWrapperEl?.style.setProperty(
+				"--width",
+				String(restoredWidth),
+			);
 		}
 
 		const count = this.#legendListEl.children.length;
@@ -299,6 +309,14 @@ class ShortcutController {
 			if (Math.ceil(count / rows) === candidate) {
 				this.#settings.legendCols = candidate;
 				this.#legendListEl.style.setProperty("--col", String(candidate));
+				if (wasFlex) {
+					const fitWidth = DomRenderer.computeWidthForCols(
+						candidate,
+						this.#settings._legendAvgLen,
+					);
+					this.#settings.legendWidth = fitWidth;
+					this.#legendWrapperEl?.style.setProperty("--width", String(fitWidth));
+				}
 				return;
 			}
 			candidate += dir;
