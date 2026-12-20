@@ -64,11 +64,16 @@ export default class DataSource {
 		}
 	}
 
-	async parseAndSync(rawTsv, { syncUrl = false } = {}) {
+	async parseAndSync(rawTsv, { syncUrl = false, preserveTitle = true } = {}) {
 		this.abort();
 		const parsed = DataParser.parseTSV(rawTsv);
 		this.#rawTsv = rawTsv;
-		this.#title = "";
+
+		if (preserveTitle && this.#title) {
+			parsed.meta.title = this.#title;
+		} else {
+			this.#title = "";
+		}
 
 		if (syncUrl) {
 			await this.#pushHash();

@@ -7,7 +7,7 @@
 	position: relative;
 	margin: auto;
 	padding: 1.5rem 2rem;
-	width: min(92vw, 56rem);
+	width: min(94vw, 68rem);
 	max-height: 92dvh;
 	overflow-y: auto;
 	border: var(--surface-border);
@@ -41,9 +41,11 @@
 }
 
 .help-modal__close {
-	position: absolute;
-	top: 0;
-	right: 0;
+	position: sticky;
+	top: -1.5rem;
+	float: right;
+	z-index: 2;
+	margin: -1.5rem -2rem 0 0;
 	display: inline-flex;
 	align-items: center;
 	gap: 0.65em;
@@ -53,7 +55,12 @@
 	border-bottom: var(--surface-border);
 	border-top-right-radius: var(--rad);
 	border-bottom-left-radius: var(--rad);
-	background-color: oklch(from var(--indigo-500) l c h / 0.14);
+	background-color: color-mix(
+		in oklch,
+		var(--indigo-500) 22%,
+		oklch(0.14 0.02 278 / 0.88)
+	);
+	backdrop-filter: blur(8px);
 	color: oklch(from white l c h / 0.85);
 	font-family: inherit;
 	font-size: 0.85em;
@@ -68,7 +75,7 @@
 .help-modal__close:focus-visible {
 	outline: none;
 	color: white;
-	background-color: oklch(from var(--indigo-500) l c h / 0.32);
+	background-color: oklch(from var(--indigo-500) l c h / 0.36);
 }
 
 .help-modal__header {
@@ -120,8 +127,8 @@
 
 .help-modal__grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-	gap: 1.25rem 2rem;
+	grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+	gap: 2rem;
 }
 
 .help-modal__section h3 {

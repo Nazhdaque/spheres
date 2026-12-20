@@ -15,16 +15,21 @@
 	--max-screen-size: 12.52;
 	--size-range: calc(var(--max-screen-size) - var(--min-screen-size));
 
-	display: flex;
-	align-items: flex-end;
+	display: grid;
+	grid-auto-flow: column;
+	grid-auto-columns: max-content;
+	align-items: end;
+	width: fit-content;
 	margin-inline: auto;
 	font-weight: 600;
-	flex-direction: row;
-	transform: scaleX(calc(1 - var(--is-reverse, 0) * 2));
 }
 
 .spheres > * {
-	flex-shrink: 0;
+	grid-row: 1;
+	grid-column: calc(
+		(1 - var(--is-reverse, 0)) * sibling-index() + var(--is-reverse, 0) *
+			(sibling-count() - sibling-index() + 1)
+	);
 }
 
 body[data-mobile] .spheres {
@@ -47,7 +52,8 @@ body[data-wide] .spheres {
 	justify-self: safe center;
 }
 
-.spheres > :first-child {
+.spheres:not([style*="--is-reverse: 1"]) > :first-child,
+.spheres[style*="--is-reverse: 1"] > :last-child {
 	margin-inline-start: 0;
 }
 
@@ -55,7 +61,6 @@ body[data-wide] .spheres {
    3. ВЫЧИСЛЕНИЕ ПРОПОРЦИЙ И ШКАЛЫ (ПЛОЩАДЬ / ЛОГАРИФМИЧЕСКАЯ / ЛИНЕЙНАЯ)
    ========================================================================== */
 .spheres > * {
-	--dir-multiplier: calc(1 - var(--is-reverse, 0) * 2);
 	--area-proportion: calc(
 		(sqrt(var(--value)) - sqrt(var(--min))) /
 			(sqrt(var(--max)) - sqrt(var(--min)))
@@ -88,7 +93,7 @@ body[data-wide] .spheres {
 	--light-x: calc(var(--light-x-val) * 100%);
 	--light-y: calc((1 - var(--light-y-val)) * 100%);
 
-	--shadow-shift-x: calc(var(--light-x-val) - 0.5);
+	--shadow-shift-x: calc(0.5 - var(--light-x-val));
 	--shadow-shift-y: calc(
 		(var(--light-y-val) - 1.1) * (1.5 - var(--light-z-val))
 	);
@@ -174,16 +179,14 @@ body[data-wide] .spheres {
 			var(--c-reflex-calculated) 100%
 		);
 	box-shadow:
-		calc(var(--size) * (var(--shadow-shift-x) * 0.4rem) * var(--dir-multiplier))
+		calc(var(--size) * (var(--shadow-shift-x) * 0.4rem))
 			calc(var(--size) * (var(--shadow-shift-y) * 0.04rem))
 			calc(var(--size) * 0.15rem * var(--shadow-blur-mult))
 			oklch(
 				from var(--c-floor-shadow-core) l c h /
 					calc(0.2 * var(--shadow-fade-out))
 			),
-		calc(
-				var(--size) * (var(--shadow-shift-x) * 0.35rem) * var(--dir-multiplier)
-			)
+		calc(var(--size) * (var(--shadow-shift-x) * 0.35rem))
 			calc(var(--size) * (var(--shadow-shift-y) * 0.08rem))
 			calc(var(--size) * 0.35rem * var(--shadow-blur-mult))
 			oklch(
@@ -192,7 +195,7 @@ body[data-wide] .spheres {
 			);
 	transform-origin: bottom center;
 	cursor: pointer;
-	transform: translate3d(0, 0, 0) scale(calc(1 - var(--is-reverse, 0) * 2), 1);
+	transform: translate3d(0, 0, 0) scale(1, 1);
 	transform-style: preserve-3d;
 	will-change: transform;
 
@@ -215,6 +218,10 @@ body[data-wide] .spheres {
 
 body[data-mobile] .spheres > * {
 	--jump-height: -1.5rem;
+}
+
+.spheres[data-no-transition] > * {
+	transition: none;
 }
 
 /* ==========================================================================
@@ -252,10 +259,7 @@ body[data-mobile] .spheres > * {
 	);
 	filter: blur(var(--blur-amt));
 
-	--skew-angle: calc(
-		var(--shadow-shift-x) * 35deg * var(--dir-multiplier) *
-			var(--shadow-fade-out)
-	);
+	--skew-angle: calc(var(--shadow-shift-x) * 35deg * var(--shadow-fade-out));
 
 	transform: translate3d(
 			0,
@@ -314,10 +318,7 @@ body[data-mobile] .spheres > * {
 .spheres > *.is-pinned {
 	--core-darkness: 0.18;
 	transform: translate3d(0, var(--jump-height), 0)
-		scale(
-			calc((1 - var(--is-reverse, 0) * 2) * var(--scale-factor)),
-			var(--scale-factor)
-		);
+		scale(var(--scale-factor), var(--scale-factor));
 }
 
 .spheres > *:hover::before {

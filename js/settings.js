@@ -33,7 +33,7 @@ export const SCALE_MODES = Object.freeze(["area", "log", "linear"]);
 
 export const SETTING_RANGES = Object.freeze({
 	overlapRatio: Object.freeze({ min: -1.5, max: 0.85, step: 0.05 }),
-	legendCols: Object.freeze({ min: 1, max: 8, step: 1 }),
+	legendCols: Object.freeze({ min: 1, max: 9, step: 1 }),
 	legendWidth: Object.freeze({ min: 18, max: 85, step: 5 }),
 	legendZoom: Object.freeze({ min: 0.6, max: 1.6, step: 0.1 }),
 });

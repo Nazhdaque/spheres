@@ -1,5 +1,6 @@
 class ElementNavigation {
 	#container;
+	#itemsSelector;
 	#items = [];
 	#currentIdx = -1;
 	#isReverse = false;
@@ -9,14 +10,11 @@ class ElementNavigation {
 		const container = document.querySelector(containerSelector);
 		if (!container) return;
 
-		const items = itemsSelector
-			? Array.from(container.querySelectorAll(itemsSelector))
-			: Array.from(container.children);
-
-		if (!items.length) return;
-
 		this.#container = container;
-		this.#items = items;
+		this.#itemsSelector = itemsSelector;
+		this.syncItems();
+
+		if (!this.#items.length) return;
 
 		this.#initAttributes();
 		this.#initEvents();
@@ -30,17 +28,42 @@ class ElementNavigation {
 		return this.#items[this.#currentIdx] ?? null;
 	}
 
+	syncItems() {
+		if (!this.#container) return;
+		const prevItem = this.currentItem;
+		this.#items = this.#itemsSelector
+			? Array.from(this.#container.querySelectorAll(this.#itemsSelector))
+			: Array.from(this.#container.children);
+		this.#currentIdx = prevItem ? this.#items.indexOf(prevItem) : -1;
+	}
+
+	syncFromHover(item) {
+		if (!item) return;
+		const idx = this.#items.indexOf(item);
+		if (idx !== -1) {
+			this.#currentIdx = idx;
+		}
+	}
+
 	destroy() {
 		this.#abortCtrl.abort();
 		this.#container = null;
 		this.#items = [];
 	}
 
-	onItemActivate(_item) {}
-	onItemDeactivate(_item) {}
+	onItemActivate(item) {
+		this.container?.setAttribute("tabindex", "-1");
+		item.setAttribute("tabindex", "0");
+		item.focus();
+	}
+
+	onItemDeactivate(item) {
+		item.setAttribute("tabindex", "-1");
+	}
 
 	resetContainerState() {
 		this.#container?.setAttribute("tabindex", "0");
+		this.currentItem?.removeAttribute("tabindex");
 	}
 
 	#initAttributes() {
@@ -130,21 +153,6 @@ class ElementNavigation {
 export class SpheresNavigation extends ElementNavigation {
 	constructor(selector) {
 		super(selector);
-	}
-
-	onItemActivate(item) {
-		this.container?.setAttribute("tabindex", "-1");
-		item.setAttribute("tabindex", "0");
-		item.focus();
-	}
-
-	onItemDeactivate(item) {
-		item.setAttribute("tabindex", "-1");
-	}
-
-	resetContainerState() {
-		super.resetContainerState();
-		this.currentItem?.removeAttribute("tabindex");
 	}
 }
 

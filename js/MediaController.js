@@ -67,6 +67,12 @@ export default class MediaController {
 		this.#syncDOM();
 	}
 
+	resetAdjustments() {
+		this.#logoZoom = 1;
+		this.#bgBrightness = 1;
+		this.#syncDOM();
+	}
+
 	reset() {
 		this.#logoUrl = this.#revokeUrl(this.#logoUrl);
 		this.#bgUrl = this.#revokeUrl(this.#bgUrl);

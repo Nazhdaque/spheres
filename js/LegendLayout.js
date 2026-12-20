@@ -8,7 +8,7 @@ export default class LegendLayout {
 		minColWidthPx: 105,
 		maxColWidthPx: 220,
 		minAutoWidthVw: 20,
-		maxAutoWidthVw: 64,
+		maxAutoWidthVw: 85,
 		minFlexWidthVw: 48,
 		maxFlexWidthVw: 68,
 		shortLabelLimit: 11,

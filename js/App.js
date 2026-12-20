@@ -184,8 +184,7 @@ class App {
 					this.#refreshLayout({ resetScroll: true });
 				},
 				onEditTitle: () => this.#startTitleEdit(),
-				onLegendLayoutChange: () =>
-					this.#refreshLayout({ checkCollision: true }),
+				onLegendLayoutChange: () => this.#refreshLayout(),
 				onClearPins: () => this.#clearAllPins(),
 				onReset: () => this.#resetAll(),
 			}),
@@ -205,7 +204,11 @@ class App {
 		const isMobile = Boolean(this.#state.mobile);
 		document.body.toggleAttribute("data-mobile", isMobile);
 
-		if (this.#state.legendMode === "block" && this.#dom.legendList) {
+		if (
+			this.#state.legendMode === "block" &&
+			this.#dom.legendList &&
+			isMobile
+		) {
 			const count = this.#dom.legendList.children.length;
 			const resolved = LegendLayout.computeResponsiveCols({
 				count,
@@ -213,7 +216,7 @@ class App {
 				widthVw: this.#state.legendWidth,
 				avgLen: this.#state._legendAvgLen,
 				zoom: this.#state.legendZoom,
-				isMobile,
+				isMobile: true,
 				userPinnedCols: Boolean(this.#state._userPinnedCols),
 			});
 
@@ -236,17 +239,32 @@ class App {
 		if (this.#mobileQuery.matches) return true;
 		if (!this.#dom.legend || !this.#dom.spheres) return false;
 
+		const wasMobile = document.body.hasAttribute("data-mobile");
+		const wasWide = document.body.hasAttribute("data-wide");
+
 		document.body.removeAttribute("data-mobile");
+		document.body.toggleAttribute("data-wide", Boolean(this.#state?.wide));
+
+		if (wasMobile && !this.#state?.wide) {
+			this.#view.scale?.applyOverlap(this.#state?.overlapRatio, {
+				wide: false,
+			});
+		}
+
 		const legendRect = this.#dom.legend.getBoundingClientRect();
 		const spheresRect = this.#dom.spheres.getBoundingClientRect();
 		const gap = 16;
 
-		return (
+		const collides =
 			legendRect.left < spheresRect.right + gap &&
 			legendRect.right > spheresRect.left - gap &&
 			legendRect.top < spheresRect.bottom + gap &&
-			legendRect.bottom > spheresRect.top - gap
-		);
+			legendRect.bottom > spheresRect.top - gap;
+
+		document.body.toggleAttribute("data-mobile", wasMobile);
+		document.body.toggleAttribute("data-wide", wasWide);
+
+		return collides;
 	}
 
 	#applyOverlap(desired = this.#state?.overlapRatio) {
@@ -260,11 +278,10 @@ class App {
 
 	#resetSpheresScroll() {
 		const container = this.#dom.spheres;
-		if (!container || !this.#state) return;
+		if (!container) return;
 
-		const isReverse = Boolean(this.#state.reverse);
 		requestAnimationFrame(() => {
-			container.scrollLeft = isReverse ? container.scrollWidth : 0;
+			container.scrollLeft = 0;
 		});
 	}
 
@@ -286,8 +303,18 @@ class App {
 	}
 
 	#handleReverse() {
+		const container = this.#dom.spheres;
+		if (container) {
+			container.setAttribute("data-no-transition", "");
+			container.offsetWidth;
+			requestAnimationFrame(() => {
+				container.removeAttribute("data-no-transition");
+			});
+		}
+
 		DomRenderer.reverseLegend(this.#dom.legendList);
 		this.#view.scale?.syncLegend(this.#dom.legendList.children);
+		this.#view.legendNav?.syncItems();
 		this.#resetSpheresScroll();
 	}
 
@@ -301,6 +328,11 @@ class App {
 		this.#hoveredPair = pair;
 		pair?.sphere?.classList.add(activeSphere);
 		pair?.legend?.classList.add(activeLegend);
+
+		if (pair) {
+			this.#view.spheresNav?.syncFromHover(pair.sphere);
+			this.#view.legendNav?.syncFromHover(pair.legend);
+		}
 	}
 
 	#clearAllPins() {

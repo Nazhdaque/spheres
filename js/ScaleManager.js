@@ -8,7 +8,6 @@ export default class ScaleManager {
 		min: "--min",
 		max: "--max",
 		reverse: "--is-reverse",
-		logScale: "--log-scale",
 		overlap: "--overlap-ratio",
 	});
 

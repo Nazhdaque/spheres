@@ -107,6 +107,15 @@ export default class DropZone {
 			e => {
 				if (isTypingTarget(e.target)) return;
 
+				const text = e.clipboardData?.getData("text/plain");
+				const hasTabularText = Boolean(text && /[\t\n]/.test(text.trim()));
+
+				if (hasTabularText) {
+					e.preventDefault();
+					this.#onData?.(text);
+					return;
+				}
+
 				const files = Array.from(e.clipboardData?.files ?? []);
 				const imageFile = files.find(f => f.type.startsWith("image/"));
 				if (imageFile) {
@@ -115,7 +124,6 @@ export default class DropZone {
 					return;
 				}
 
-				const text = e.clipboardData?.getData("text/plain");
 				if (text && text.trim()) {
 					e.preventDefault();
 					this.#onData?.(text);

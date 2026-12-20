@@ -48,7 +48,10 @@ export default class UrlCodec {
 
 	static async #pipe(bytes, stream, maxOutputBytes = Infinity) {
 		const writer = stream.writable.getWriter();
-		const writePromise = writer.write(bytes).then(() => writer.close());
+		const writePromise = writer
+			.write(bytes)
+			.then(() => writer.close())
+			.catch(() => {});
 
 		const reader = stream.readable.getReader();
 		const chunks = [];
@@ -68,9 +71,8 @@ export default class UrlCodec {
 			}
 		} finally {
 			reader.releaseLock();
+			await writePromise;
 		}
-
-		await writePromise;
 
 		const result = new Uint8Array(total);
 		let offset = 0;

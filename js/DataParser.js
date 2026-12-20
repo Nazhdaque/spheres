@@ -67,7 +67,7 @@ export default class DataParser {
 			rawNum.replace(/[\s\u00A0]+/g, "").replace(",", "."),
 		);
 
-		if (!Number.isFinite(baseValue)) return null;
+		if (!Number.isFinite(baseValue) || baseValue <= 0) return null;
 
 		const prefix = rawPrefix.trim();
 		const hasLeadingSpace = /^\s/.test(rawSuffix);
