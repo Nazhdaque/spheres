@@ -1,3 +1,5 @@
+import { clampStep } from "./settings.js";
+
 export default class MediaController {
 	static #LIMITS = Object.freeze({
 		logoZoom: Object.freeze({ min: 0.4, max: 2.5, step: 0.1 }),
@@ -46,7 +48,11 @@ export default class MediaController {
 	stepLogoZoom(dir) {
 		if (!this.#logoEl) return;
 		this.#logoVisible = true;
-		this.#logoZoom = this.#clampStep("logoZoom", this.#logoZoom, dir);
+		this.#logoZoom = clampStep(
+			this.#logoZoom,
+			dir,
+			MediaController.#LIMITS.logoZoom,
+		);
 		this.#syncDOM();
 	}
 
@@ -59,10 +65,10 @@ export default class MediaController {
 	stepBgBrightness(dir) {
 		if (!this.#bgUrl) return;
 		this.#bgEnabled = true;
-		this.#bgBrightness = this.#clampStep(
-			"bgBrightness",
+		this.#bgBrightness = clampStep(
 			this.#bgBrightness,
 			dir,
+			MediaController.#LIMITS.bgBrightness,
 		);
 		this.#syncDOM();
 	}
@@ -120,12 +126,6 @@ export default class MediaController {
 		this.#bgUrl = url;
 		this.#bgEnabled = true;
 		this.#syncDOM();
-	}
-
-	#clampStep(key, current, dir) {
-		const { min, max, step } = MediaController.#LIMITS[key];
-		const next = Math.round((current + dir * step) * 100) / 100;
-		return Math.min(max, Math.max(min, next));
 	}
 
 	#syncDOM() {

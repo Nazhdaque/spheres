@@ -14,7 +14,6 @@ export default class ScaleManager {
 	static #DEFAULTS = Object.freeze({
 		minScreenSize: 2.33,
 		maxScreenSize: 12.52,
-		minPositiveValue: 0.0001,
 		maxOverlapCap: 0.85,
 	});
 
@@ -146,7 +145,6 @@ export default class ScaleManager {
 
 	#calculateScale() {
 		const { value, min, max } = ScaleManager.#PROPS;
-		const { minPositiveValue } = ScaleManager.#DEFAULTS;
 		const spheres = Array.from(this.#container.children);
 		if (!spheres.length) return [];
 
@@ -156,10 +154,10 @@ export default class ScaleManager {
 
 		for (const li of spheres) {
 			const raw = parseFloat(li.style.getPropertyValue(value));
-			const val = Number.isNaN(raw) || raw <= 0 ? minPositiveValue : raw;
-			values.push(val);
-			if (val < minVal) minVal = val;
-			if (val > maxVal) maxVal = val;
+			if (!Number.isFinite(raw) || raw <= 0) continue;
+			values.push(raw);
+			if (raw < minVal) minVal = raw;
+			if (raw > maxVal) maxVal = raw;
 		}
 
 		this.#values = values;

@@ -63,6 +63,7 @@ body {
 }
 
 body[data-custom-bg] {
+	isolation: isolate;
 	background: var(--bg-color);
 }
 
@@ -70,7 +71,7 @@ body[data-custom-bg]::before {
 	content: "";
 	position: fixed;
 	inset: 0;
-	z-index: -1;
+	z-index: -2;
 	pointer-events: none;
 	background-image: var(--custom-bg-image);
 	background-size: cover;

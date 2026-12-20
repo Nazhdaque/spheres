@@ -35,13 +35,13 @@ class App {
 	#dataSource;
 	#media = null;
 	#dropZone = null;
+	#helpModal = null;
 	#titleEditor = new TitleEditor();
 
 	#dom = { legend: null, legendList: null, spheres: null };
 	#view = {
 		scale: null,
 		lumen: null,
-		help: null,
 		spheresNav: null,
 		legendNav: null,
 		shortcuts: null,
@@ -49,6 +49,7 @@ class App {
 	#hoveredPair = null;
 
 	#appAbortCtrl = null;
+	#mountGen = 0;
 	#mobilePinned = false;
 	#mobileQuery = window.matchMedia("(width <= 992px)");
 
@@ -69,6 +70,9 @@ class App {
 		this.#media?.destroy();
 		this.#media = new MediaController(App.#SELECTORS.logo);
 
+		this.#helpModal?.destroy();
+		this.#helpModal = new HelpModal();
+
 		this.#dropZone?.destroy();
 		this.#dropZone = new DropZone(window, {
 			onData: raw => this.#handleIncomingRaw(raw),
@@ -79,13 +83,13 @@ class App {
 		this.#bindRootEvents(signal);
 		this.#bindViewportEvents(signal);
 
-		await this.#runSafely(async () => {
-			const parsed = await this.#dataSource.loadInitial();
-			this.#mount(parsed);
+		await this.#loadAndMount(() => this.#dataSource.loadInitial(), {
+			showOnboarding: true,
 		});
 	}
 
 	destroy() {
+		this.#mountGen += 1;
 		this.#dataSource.abort();
 		this.#appAbortCtrl?.abort();
 		this.#appAbortCtrl = null;
@@ -93,9 +97,11 @@ class App {
 		this.#teardownView();
 		this.#dropZone?.destroy();
 		this.#media?.destroy();
+		this.#helpModal?.destroy();
 
 		this.#dropZone = null;
 		this.#media = null;
+		this.#helpModal = null;
 		this.#rootEl.replaceChildren();
 		document.title = this.#defaultTitle;
 	}
@@ -106,11 +112,9 @@ class App {
 		this.#view.spheresNav?.destroy();
 		this.#view.legendNav?.destroy();
 		this.#view.shortcuts?.destroy();
-		this.#view.help?.destroy();
 		this.#view = {
 			scale: null,
 			lumen: null,
-			help: null,
 			spheresNav: null,
 			legendNav: null,
 			shortcuts: null,
@@ -118,13 +122,22 @@ class App {
 		this.#hoveredPair = null;
 	}
 
-	async #handleIncomingRaw(raw) {
+	async #loadAndMount(loader, { showOnboarding = false } = {}) {
+		const gen = ++this.#mountGen;
 		await this.#runSafely(async () => {
-			const parsed = await this.#dataSource.parseAndSync(raw, {
-				syncUrl: true,
-			});
+			const parsed = await loader();
+			if (gen !== this.#mountGen) return;
 			this.#mount(parsed);
+			if (showOnboarding) {
+				this.#helpModal?.showOnboardingIfFirstVisit();
+			}
 		});
+	}
+
+	async #handleIncomingRaw(raw) {
+		await this.#loadAndMount(() =>
+			this.#dataSource.parseAndSync(raw, { syncUrl: true }),
+		);
 	}
 
 	#mount(parsed) {
@@ -159,14 +172,12 @@ class App {
 			spheres: rendered.spheresContainer,
 		};
 
-		const helpModal = new HelpModal();
 		this.#view = {
 			scale: new ScaleManager(this.#dom.spheres, rendered.legendItems),
 			lumen: new Lumen(this.#dom.spheres, {
 				ease: 0.08,
 				limits: { min: 0.05, max: 0.95 },
 			}),
-			help: helpModal,
 			spheresNav: new SpheresNavigation(App.#SELECTORS.spheres),
 			legendNav: new LegendNavigation(App.#SELECTORS.legend),
 			shortcuts: new ShortcutController({
@@ -174,7 +185,7 @@ class App {
 				legendWrapperEl: this.#dom.legend,
 				legendListEl: this.#dom.legendList,
 				settings: this.#state,
-				helpModal,
+				helpModal: this.#helpModal,
 				media: this.#media,
 				onReverse: () => this.#handleReverse(),
 				onOverlapChange: desired => this.#applyOverlap(desired),
@@ -190,7 +201,6 @@ class App {
 			}),
 		};
 
-		helpModal.showOnboardingIfFirstVisit();
 		this.#refreshLayout({ checkCollision: true, resetScroll: true });
 	}
 
@@ -204,25 +214,24 @@ class App {
 		const isMobile = Boolean(this.#state.mobile);
 		document.body.toggleAttribute("data-mobile", isMobile);
 
-		if (
-			this.#state.legendMode === "block" &&
-			this.#dom.legendList &&
-			isMobile
-		) {
+		if (this.#state.legendMode === "block" && this.#dom.legendList) {
 			const count = this.#dom.legendList.children.length;
-			const resolved = LegendLayout.computeResponsiveCols({
-				count,
-				desiredCols: this.#state._desiredLegendCols ?? this.#state.legendCols,
-				widthVw: this.#state.legendWidth,
-				avgLen: this.#state._legendAvgLen,
-				zoom: this.#state.legendZoom,
-				isMobile: true,
-				userPinnedCols: Boolean(this.#state._userPinnedCols),
-			});
+			const targetCols = isMobile
+				? LegendLayout.computeResponsiveCols({
+						count,
+						desiredCols:
+							this.#state._desiredLegendCols ?? this.#state.legendCols,
+						widthVw: this.#state.legendWidth,
+						avgLen: this.#state._legendAvgLen,
+						zoom: this.#state.legendZoom,
+						isMobile: true,
+						userPinnedCols: Boolean(this.#state._userPinnedCols),
+					})
+				: (this.#state._desiredLegendCols ?? this.#state.legendCols);
 
-			if (this.#state.legendCols !== resolved) {
-				this.#state.legendCols = resolved;
-				this.#dom.legendList.style.setProperty("--col", String(resolved));
+			if (this.#state.legendCols !== targetCols) {
+				this.#state.legendCols = targetCols;
+				this.#dom.legendList.style.setProperty("--col", String(targetCols));
 			}
 		}
 
@@ -306,9 +315,10 @@ class App {
 		const container = this.#dom.spheres;
 		if (container) {
 			container.setAttribute("data-no-transition", "");
-			container.offsetWidth;
 			requestAnimationFrame(() => {
-				container.removeAttribute("data-no-transition");
+				requestAnimationFrame(() => {
+					container.removeAttribute("data-no-transition");
+				});
 			});
 		}
 
@@ -349,10 +359,7 @@ class App {
 			history.replaceState(null, "", location.pathname + location.search);
 		}
 
-		await this.#runSafely(async () => {
-			const parsed = await this.#dataSource.loadDefault();
-			this.#mount(parsed);
-		});
+		await this.#loadAndMount(() => this.#dataSource.loadDefault());
 	}
 
 	#bindRootEvents(signal) {
@@ -393,11 +400,7 @@ class App {
 	#bindViewportEvents(signal) {
 		window.addEventListener(
 			"hashchange",
-			() =>
-				this.#runSafely(async () => {
-					const parsed = await this.#dataSource.loadInitial();
-					this.#mount(parsed);
-				}),
+			() => this.#loadAndMount(() => this.#dataSource.loadInitial()),
 			{ signal },
 		);
 

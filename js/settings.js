@@ -38,6 +38,11 @@ export const SETTING_RANGES = Object.freeze({
 	legendZoom: Object.freeze({ min: 0.6, max: 1.6, step: 0.1 }),
 });
 
+export const clampStep = (current, dir, { min, max, step }) => {
+	const next = Math.round((current + dir * step) * 100) / 100;
+	return Math.min(max, Math.max(min, next));
+};
+
 export const isTypingTarget = target => {
 	const tag = target?.tagName;
 	return (

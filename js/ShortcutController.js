@@ -2,6 +2,7 @@ import {
 	LEGEND_PLACES,
 	SCALE_MODES,
 	SETTING_RANGES,
+	clampStep,
 	isTypingTarget,
 	settings as defaultSettings,
 } from "./settings.js";
@@ -73,10 +74,7 @@ export default class ShortcutController {
 	}
 
 	#stepValue(key, dir) {
-		const { min, max, step } = SETTING_RANGES[key];
-		const raw = this.#settings[key] + dir * step;
-		const rounded = Math.round(raw * 100) / 100;
-		const next = Math.min(max, Math.max(min, rounded));
+		const next = clampStep(this.#settings[key], dir, SETTING_RANGES[key]);
 		this.#settings[key] = next;
 		return next;
 	}
@@ -85,17 +83,6 @@ export default class ShortcutController {
 		const mode = this.#settings.legendMode === "flex" ? "block" : "flex";
 		this.#settings.legendMode = mode;
 		this.#legendListEl?.style.setProperty("--mode", mode);
-
-		if (mode === "block" && this.#settings.legendWidth == null) {
-			const fitWidth = LegendLayout.computeWidthForCols(
-				this.#settings.legendCols,
-				this.#settings._legendAvgLen,
-				this.#settings.legendZoom,
-			);
-			this.#settings.legendWidth = fitWidth;
-			this.#legendWrapperEl?.style.setProperty("--width", String(fitWidth));
-		}
-
 		this.#callbacks.onLegendLayoutChange?.();
 	}
 
