@@ -42,13 +42,13 @@
 body {
 	position: relative;
 	min-height: 100dvh;
-	padding: 2rem;
+	padding: var(--edge-inset);
 	display: grid;
 	place-items: center;
 	overflow-x: auto;
 	overflow-y: clip;
 	font-family: Geologica;
-	color: oklch(from white l c h / 0.85);
+	color: var(--text-main);
 	font-weight: 100;
 	background:
 		radial-gradient(
@@ -114,7 +114,7 @@ ul {
 	--logo-zoom: 1;
 
 	position: fixed;
-	inset: 2rem;
+	inset: var(--edge-inset);
 	width: auto;
 	height: auto;
 	place-self: var(--place, start);
@@ -150,8 +150,8 @@ body[data-mobile] .logo {
 	z-index: 9999;
 	display: grid;
 	place-items: center;
-	padding: 2rem;
-	border-radius: 2rem;
+	padding: var(--edge-inset);
+	border-radius: var(--surface-rad);
 	border: 2px dashed oklch(from var(--indigo-500) l c h / 0.8);
 	background-color: color-mix(
 		in oklch,

@@ -14,6 +14,8 @@
 	--min-screen-size: 2.33;
 	--max-screen-size: 12.52;
 	--size-range: calc(var(--max-screen-size) - var(--min-screen-size));
+	--font-scale-max: 0.16rem;
+	--font-scale-base: 0.76rem;
 
 	display: grid;
 	grid-auto-flow: column;
@@ -129,7 +131,10 @@ body[data-wide] .spheres {
 
 	--scale-factor: calc(var(--max-screen-size) / var(--size));
 	--jump-height: -2.5rem;
-	--font-scale: min(0.16rem, calc(0.76rem / max(1, var(--label-len, 4))));
+	--font-scale: min(
+		var(--font-scale-max),
+		calc(var(--font-scale-base) / max(1, var(--label-len, 4)))
+	);
 
 	position: relative;
 	z-index: calc(
@@ -209,6 +214,10 @@ body[data-wide] .spheres {
 		oklch(0 0 0 / 0.6);
 }
 
+.spheres[data-no-transition] > * {
+	transition: none;
+}
+
 .sphere__unit {
 	display: block;
 	font-size: 0.62em;
@@ -218,10 +227,6 @@ body[data-wide] .spheres {
 
 body[data-mobile] .spheres > * {
 	--jump-height: -1.5rem;
-}
-
-.spheres[data-no-transition] > * {
-	transition: none;
 }
 
 /* ==========================================================================
@@ -253,6 +258,7 @@ body[data-mobile] .spheres > * {
 	will-change: transform, opacity;
 	opacity: var(--shadow-fade-out);
 
+	--shadow-y: calc(var(--size) * (var(--shadow-shift-y) * 0.05rem));
 	--blur-amt: calc(
 		var(--size) * calc(0.015rem + abs(var(--shadow-shift-x)) * 0.04rem) *
 			var(--shadow-blur-mult)
@@ -261,12 +267,7 @@ body[data-mobile] .spheres > * {
 
 	--skew-angle: calc(var(--shadow-shift-x) * 35deg * var(--shadow-fade-out));
 
-	transform: translate3d(
-			0,
-			calc(var(--size) * (var(--shadow-shift-y) * 0.05rem)),
-			-1px
-		)
-		skewX(var(--skew-angle))
+	transform: translate3d(0, var(--shadow-y), -1px) skewX(var(--skew-angle))
 		scale(
 			calc(0.9 + (1 - var(--light-z-val)) * 0.3),
 			calc(
@@ -338,10 +339,7 @@ body[data-mobile] .spheres > * {
 	opacity: calc(0.6 * var(--shadow-fade-out));
 	transform: translate3d(
 			0,
-			calc(
-				(var(--size) * (var(--shadow-shift-y) * 0.05rem) - var(--jump-height)) /
-					var(--scale-factor)
-			),
+			calc((var(--shadow-y) - var(--jump-height)) / var(--scale-factor)),
 			-1px
 		)
 		skewX(var(--skew-angle))

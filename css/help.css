@@ -2,17 +2,19 @@
    МОДАЛЬНОЕ ОКНО СПРАВКИ
    ========================================================================== */
 .help-modal {
-	--rad: 2em;
+	--rad: var(--surface-rad);
+	--pad-y: 1.5rem;
+	--pad-x: 2rem;
 
 	position: relative;
 	margin: auto;
-	padding: 1.5rem 2rem;
+	padding: var(--pad-y) var(--pad-x);
 	width: min(94vw, 68rem);
 	max-height: 92dvh;
 	overflow-y: auto;
 	border: var(--surface-border);
 	border-radius: var(--rad);
-	color: oklch(from white l c h / 0.85);
+	color: var(--text-main);
 	font-family: inherit;
 	font-size: 0.85rem;
 	font-weight: 100;
@@ -35,17 +37,17 @@
 }
 
 .help-modal:focus-visible {
-	outline: 3px solid var(--indigo-500);
-	outline-offset: 5px;
-	border-radius: var(--rad);
+	outline: var(--focus-ring-width) solid var(--indigo-500);
+	outline-offset: var(--focus-ring-offset);
+	border-radius: calc(var(--rad) + var(--focus-ring-offset));
 }
 
 .help-modal__close {
 	position: sticky;
-	top: -1.5rem;
+	top: calc(var(--pad-y) * -1);
 	float: right;
 	z-index: 2;
-	margin: -1.5rem -2rem 0 0;
+	margin: calc(var(--pad-y) * -1) calc(var(--pad-x) * -1) 0 0;
 	display: inline-flex;
 	align-items: center;
 	gap: 0.65em;
@@ -61,7 +63,7 @@
 		oklch(0.14 0.02 278 / 0.88)
 	);
 	backdrop-filter: blur(8px);
-	color: oklch(from white l c h / 0.85);
+	color: var(--text-main);
 	font-family: inherit;
 	font-size: 0.85em;
 	font-weight: 300;
@@ -174,4 +176,12 @@
 	font-size: 0.95em;
 	font-weight: 400;
 	line-height: 1.2;
+}
+
+.help-modal kbd.help-modal__kbd--accent {
+	--accent-key: oklch(from var(--pink-500) 0.82 0.16 h);
+
+	border-color: var(--accent-key);
+	color: var(--accent-key);
+	background-color: oklch(from var(--pink-500) l c h / 0.18);
 }

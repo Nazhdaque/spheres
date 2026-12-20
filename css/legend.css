@@ -4,10 +4,11 @@
 .legend {
 	--lh: 1.25;
 	--size: 1em;
-	--rad: 2em;
+	--rad: var(--surface-rad);
+	--row-gap: 0.5em;
 
 	position: fixed;
-	inset: 2rem;
+	inset: var(--edge-inset);
 	width: fit-content;
 	height: fit-content;
 	place-self: var(--place, start end);
@@ -73,14 +74,19 @@ body[data-mobile] .legend {
 .legend ul {
 	display: var(--mode, block);
 	flex-wrap: wrap;
-	gap: 0.5em 1.5em;
+	gap: var(--row-gap) 1.5em;
 	columns: var(--col, 1);
 	column-gap: 2em;
+	margin-bottom: calc(var(--row-gap) * -1);
 	pointer-events: none;
 }
 
+.legend ul[style*="--mode: flex"] {
+	margin-bottom: 0;
+}
+
 body[data-mobile] .legend ul {
-	gap: 0.5em 1.25em;
+	gap: var(--row-gap) 1.25em;
 }
 
 /* ==========================================================================
@@ -90,7 +96,7 @@ body[data-mobile] .legend ul {
 	display: grid;
 	grid-template-columns: min-content auto;
 	gap: 0.75em;
-	margin-bottom: 0.5em;
+	margin-bottom: var(--row-gap);
 	max-width: 100%;
 	break-inside: avoid;
 
@@ -136,9 +142,7 @@ body[data-mobile] .legend ul {
 }
 
 .legend:focus-visible {
-	--outline-offset: 5px;
-
-	outline: 3px solid var(--indigo-500);
-	outline-offset: var(--outline-offset);
-	border-radius: calc(var(--rad) + var(--outline-offset));
+	outline: var(--focus-ring-width) solid var(--indigo-500);
+	outline-offset: var(--focus-ring-offset);
+	border-radius: calc(var(--rad) + var(--focus-ring-offset));
 }
