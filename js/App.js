@@ -3,12 +3,15 @@ import { settings } from "./settings.js";
 import { ParseError } from "./DataParser.js";
 import DataSource from "./DataSource.js";
 import DomRenderer from "./DomRenderer.js";
+import LegendLayout from "./LegendLayout.js";
 import ScaleManager from "./ScaleManager.js";
 import Lumen from "./Lumen.js";
 import DropZone from "./DropZone.js";
 import MediaController from "./MediaController.js";
 import TitleEditor from "./TitleEditor.js";
-import { initAccessibility } from "./KeyboardNavigation.js";
+import HelpModal from "./HelpModal.js";
+import ShortcutController from "./ShortcutController.js";
+import { SpheresNavigation, LegendNavigation } from "./FocusNavigator.js";
 
 class App {
 	static #SELECTORS = Object.freeze({
@@ -35,7 +38,14 @@ class App {
 	#titleEditor = new TitleEditor();
 
 	#dom = { legend: null, legendList: null, spheres: null };
-	#view = { scale: null, lumen: null, a11y: null };
+	#view = {
+		scale: null,
+		lumen: null,
+		help: null,
+		spheresNav: null,
+		legendNav: null,
+		shortcuts: null,
+	};
 	#hoveredPair = null;
 
 	#appAbortCtrl = null;
@@ -93,8 +103,18 @@ class App {
 	#teardownView() {
 		this.#titleEditor.cancel();
 		this.#view.lumen?.destroy();
-		this.#view.a11y?.destroy();
-		this.#view = { scale: null, lumen: null, a11y: null };
+		this.#view.spheresNav?.destroy();
+		this.#view.legendNav?.destroy();
+		this.#view.shortcuts?.destroy();
+		this.#view.help?.destroy();
+		this.#view = {
+			scale: null,
+			lumen: null,
+			help: null,
+			spheresNav: null,
+			legendNav: null,
+			shortcuts: null,
+		};
 		this.#hoveredPair = null;
 	}
 
@@ -124,6 +144,8 @@ class App {
 
 		Object.assign(this.#state, {
 			legendCols: cols,
+			_desiredLegendCols: cols,
+			_userPinnedCols: false,
 			legendWidth: width,
 			legendMode: mode,
 			_legendAvgLen: avgLen,
@@ -137,35 +159,39 @@ class App {
 			spheres: rendered.spheresContainer,
 		};
 
-		this.#view.scale = new ScaleManager(
-			this.#dom.spheres,
-			rendered.legendItems,
-		);
-		this.#view.lumen = new Lumen(this.#dom.spheres, {
-			ease: 0.08,
-			limits: { min: 0.05, max: 0.95 },
-		});
-		this.#view.a11y = initAccessibility({
-			spheres: App.#SELECTORS.spheres,
-			legend: App.#SELECTORS.legend,
-			spheresEl: this.#dom.spheres,
-			legendWrapperEl: this.#dom.legend,
-			legendListEl: this.#dom.legendList,
-			settings: this.#state,
-			media: this.#media,
-			showOnboarding: true,
-			onReverse: () => this.#handleReverse(),
-			onOverlapChange: desired => this.#applyOverlap(desired),
-			onToggleWide: () => this.#applyOverlap(),
-			onToggleMobile: () => {
-				this.#mobilePinned = true;
-				this.#refreshLayout({ resetScroll: true });
-			},
-			onEditTitle: () => this.#startTitleEdit(),
-			onClearPins: () => this.#clearAllPins(),
-			onReset: () => this.#resetAll(),
-		});
+		const helpModal = new HelpModal();
+		this.#view = {
+			scale: new ScaleManager(this.#dom.spheres, rendered.legendItems),
+			lumen: new Lumen(this.#dom.spheres, {
+				ease: 0.08,
+				limits: { min: 0.05, max: 0.95 },
+			}),
+			help: helpModal,
+			spheresNav: new SpheresNavigation(App.#SELECTORS.spheres),
+			legendNav: new LegendNavigation(App.#SELECTORS.legend),
+			shortcuts: new ShortcutController({
+				spheresEl: this.#dom.spheres,
+				legendWrapperEl: this.#dom.legend,
+				legendListEl: this.#dom.legendList,
+				settings: this.#state,
+				helpModal,
+				media: this.#media,
+				onReverse: () => this.#handleReverse(),
+				onOverlapChange: desired => this.#applyOverlap(desired),
+				onToggleWide: () => this.#applyOverlap(),
+				onToggleMobile: () => {
+					this.#mobilePinned = true;
+					this.#refreshLayout({ resetScroll: true });
+				},
+				onEditTitle: () => this.#startTitleEdit(),
+				onLegendLayoutChange: () =>
+					this.#refreshLayout({ checkCollision: true }),
+				onClearPins: () => this.#clearAllPins(),
+				onReset: () => this.#resetAll(),
+			}),
+		};
 
+		helpModal.showOnboardingIfFirstVisit();
 		this.#refreshLayout({ checkCollision: true, resetScroll: true });
 	}
 
@@ -176,8 +202,28 @@ class App {
 			this.#state.mobile = this.#shouldUseMobile();
 		}
 
-		document.body.toggleAttribute("data-mobile", Boolean(this.#state.mobile));
-		DomRenderer.fitLegendBounds(this.#dom.legend);
+		const isMobile = Boolean(this.#state.mobile);
+		document.body.toggleAttribute("data-mobile", isMobile);
+
+		if (this.#state.legendMode === "block" && this.#dom.legendList) {
+			const count = this.#dom.legendList.children.length;
+			const resolved = LegendLayout.computeResponsiveCols({
+				count,
+				desiredCols: this.#state._desiredLegendCols ?? this.#state.legendCols,
+				widthVw: this.#state.legendWidth,
+				avgLen: this.#state._legendAvgLen,
+				zoom: this.#state.legendZoom,
+				isMobile,
+				userPinnedCols: Boolean(this.#state._userPinnedCols),
+			});
+
+			if (this.#state.legendCols !== resolved) {
+				this.#state.legendCols = resolved;
+				this.#dom.legendList.style.setProperty("--col", String(resolved));
+			}
+		}
+
+		LegendLayout.fitBounds(this.#dom.legend);
 		this.#view.scale.invalidateMetrics();
 		this.#applyOverlap();
 

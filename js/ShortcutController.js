@@ -4,166 +4,9 @@ import {
 	SETTING_RANGES,
 	isTypingTarget,
 } from "./settings.js";
-import DomRenderer from "./DomRenderer.js";
-import HelpModal from "./HelpModal.js";
+import LegendLayout from "./LegendLayout.js";
 
-class ElementNavigation {
-	#container;
-	#items = [];
-	#currentIdx = -1;
-	#isReverse = false;
-	#abortCtrl = new AbortController();
-
-	constructor(containerSelector, itemsSelector = null) {
-		const container = document.querySelector(containerSelector);
-		if (!container) return;
-
-		const items = itemsSelector
-			? Array.from(container.querySelectorAll(itemsSelector))
-			: Array.from(container.children);
-
-		if (!items.length) return;
-
-		this.#container = container;
-		this.#items = items;
-
-		this.#initAttributes();
-		this.#initEvents();
-	}
-
-	get container() {
-		return this.#container;
-	}
-
-	get currentItem() {
-		return this.#items[this.#currentIdx] ?? null;
-	}
-
-	destroy() {
-		this.#abortCtrl.abort();
-		this.#container = null;
-		this.#items = [];
-	}
-
-	onItemActivate(_item) {}
-	onItemDeactivate(_item) {}
-
-	resetContainerState() {
-		this.#container?.setAttribute("tabindex", "0");
-	}
-
-	#initAttributes() {
-		this.#container.setAttribute("tabindex", "0");
-		for (const item of this.#items) {
-			item.removeAttribute("tabindex");
-		}
-	}
-
-	#initEvents() {
-		const { signal } = this.#abortCtrl;
-		this.#container.addEventListener("keydown", e => this.#handleKeyDown(e), {
-			signal,
-		});
-		this.#container.addEventListener(
-			"focusin",
-			() => {
-				this.#isReverse =
-					this.#container.style.getPropertyValue("--is-reverse") === "1";
-			},
-			{ signal },
-		);
-		this.#container.addEventListener("focusout", e => this.#handleFocusOut(e), {
-			signal,
-		});
-	}
-
-	#handleKeyDown(e) {
-		if (e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
-
-		let isStepDown = e.key === "ArrowDown" || e.key === "ArrowRight";
-		let isStepUp = e.key === "ArrowUp" || e.key === "ArrowLeft";
-		const isAction = e.key === "Enter" || e.key === " ";
-
-		if (!isStepDown && !isStepUp && !isAction) return;
-		e.preventDefault();
-
-		if (isAction) {
-			this.currentItem?.click();
-			return;
-		}
-
-		if (this.#isReverse) {
-			[isStepDown, isStepUp] = [isStepUp, isStepDown];
-		}
-
-		this.#deactivateCurrent();
-		this.#calculateNextIndex(isStepDown);
-		this.#activateCurrent();
-	}
-
-	#deactivateCurrent() {
-		const item = this.currentItem;
-		if (!item) return;
-
-		item.dispatchEvent(new MouseEvent("mouseout", { bubbles: true }));
-		this.onItemDeactivate(item);
-	}
-
-	#calculateNextIndex(isStepDown) {
-		const len = this.#items.length;
-		if (this.#currentIdx === -1) {
-			this.#currentIdx = isStepDown ? 0 : len - 1;
-		} else {
-			const delta = isStepDown ? 1 : -1;
-			this.#currentIdx = (this.#currentIdx + delta + len) % len;
-		}
-	}
-
-	#activateCurrent() {
-		const item = this.currentItem;
-		if (!item) return;
-
-		item.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
-		this.onItemActivate(item);
-	}
-
-	#handleFocusOut(e) {
-		if (this.#container.contains(e.relatedTarget)) return;
-
-		this.#deactivateCurrent();
-		this.resetContainerState();
-		this.#currentIdx = -1;
-	}
-}
-
-class SpheresNavigation extends ElementNavigation {
-	constructor(selector) {
-		super(selector);
-	}
-
-	onItemActivate(item) {
-		this.container?.setAttribute("tabindex", "-1");
-		item.setAttribute("tabindex", "0");
-		item.focus();
-	}
-
-	onItemDeactivate(item) {
-		item.setAttribute("tabindex", "-1");
-	}
-
-	resetContainerState() {
-		super.resetContainerState();
-		this.currentItem?.removeAttribute("tabindex");
-	}
-}
-
-class LegendNavigation extends ElementNavigation {
-	constructor(selector) {
-		super(selector, "ul > li");
-	}
-}
-
-class ShortcutController {
+export default class ShortcutController {
 	static #HOLD_KEYS = new Set(["KeyL", "KeyB", "KeyP"]);
 
 	#spheresEl;
@@ -189,6 +32,7 @@ class ShortcutController {
 		onToggleWide,
 		onToggleMobile,
 		onEditTitle,
+		onLegendLayoutChange,
 		onClearPins,
 		onReset,
 	}) {
@@ -204,6 +48,7 @@ class ShortcutController {
 			onToggleWide,
 			onToggleMobile,
 			onEditTitle,
+			onLegendLayoutChange,
 			onClearPins,
 			onReset,
 		};
@@ -258,7 +103,7 @@ class ShortcutController {
 	#setLegendMode(mode) {
 		this.#settings.legendMode = mode;
 		this.#legendListEl?.style.setProperty("--mode", mode);
-		DomRenderer.fitLegendBounds(this.#legendWrapperEl);
+		this.#callbacks.onLegendLayoutChange?.();
 	}
 
 	#stepLegendZoom(dir) {
@@ -266,17 +111,18 @@ class ShortcutController {
 			"--zoom",
 			String(this.#stepValue("legendZoom", dir)),
 		);
-		DomRenderer.fitLegendBounds(this.#legendWrapperEl);
+		this.#callbacks.onLegendLayoutChange?.();
 	}
 
 	#getMaxSafeCols(count) {
 		const effectiveWidth = document.body.hasAttribute("data-mobile")
-			? 100
+			? 96
 			: this.#settings.legendWidth;
-		const byData = DomRenderer.computeMaxSafeCols(
+		const byData = LegendLayout.computeMaxSafeCols(
 			count,
 			effectiveWidth,
 			this.#settings._legendAvgLen,
+			this.#settings.legendZoom,
 		);
 		return Math.min(SETTING_RANGES.legendCols.max, byData);
 	}
@@ -286,16 +132,8 @@ class ShortcutController {
 
 		const wasFlex = this.#settings.legendMode === "flex";
 		if (wasFlex) {
-			this.#setLegendMode("block");
-			const restoredWidth = DomRenderer.computeWidthForCols(
-				this.#settings.legendCols,
-				this.#settings._legendAvgLen,
-			);
-			this.#settings.legendWidth = restoredWidth;
-			this.#legendWrapperEl?.style.setProperty(
-				"--width",
-				String(restoredWidth),
-			);
+			this.#settings.legendMode = "block";
+			this.#legendListEl.style.setProperty("--mode", "block");
 		}
 
 		const count = this.#legendListEl.children.length;
@@ -308,15 +146,21 @@ class ShortcutController {
 			const rows = Math.ceil(count / candidate);
 			if (Math.ceil(count / rows) === candidate) {
 				this.#settings.legendCols = candidate;
+				this.#settings._desiredLegendCols = candidate;
+				this.#settings._userPinnedCols = true;
 				this.#legendListEl.style.setProperty("--col", String(candidate));
+
 				if (wasFlex) {
-					const fitWidth = DomRenderer.computeWidthForCols(
+					const fitWidth = LegendLayout.computeWidthForCols(
 						candidate,
 						this.#settings._legendAvgLen,
+						this.#settings.legendZoom,
 					);
 					this.#settings.legendWidth = fitWidth;
 					this.#legendWrapperEl?.style.setProperty("--width", String(fitWidth));
 				}
+
+				this.#callbacks.onLegendLayoutChange?.();
 				return;
 			}
 			candidate += dir;
@@ -326,16 +170,7 @@ class ShortcutController {
 	#updateLegendWidth(dir) {
 		const nextWidth = this.#stepValue("legendWidth", dir);
 		this.#legendWrapperEl?.style.setProperty("--width", String(nextWidth));
-		DomRenderer.fitLegendBounds(this.#legendWrapperEl);
-
-		if (!this.#legendListEl) return;
-		const count = this.#legendListEl.children.length;
-		const maxCols = this.#getMaxSafeCols(count);
-		if (this.#settings.legendCols > maxCols) {
-			const resolved = DomRenderer.resolveCols(maxCols, count);
-			this.#settings.legendCols = resolved;
-			this.#legendListEl.style.setProperty("--col", String(resolved));
-		}
+		this.#callbacks.onLegendLayoutChange?.();
 	}
 
 	#toggleFlag(key) {
@@ -506,23 +341,3 @@ class ShortcutController {
 		return actions[code];
 	}
 }
-
-export const initAccessibility = config => {
-	const helpModal = new HelpModal();
-	const spheresNav = new SpheresNavigation(config.spheres);
-	const legendNav = new LegendNavigation(config.legend);
-	const shortcuts = new ShortcutController({ ...config, helpModal });
-
-	if (config.showOnboarding) {
-		helpModal.showOnboardingIfFirstVisit();
-	}
-
-	return {
-		destroy() {
-			spheresNav.destroy();
-			legendNav.destroy();
-			shortcuts.destroy();
-			helpModal.destroy();
-		},
-	};
-};

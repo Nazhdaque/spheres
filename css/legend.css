@@ -28,11 +28,12 @@
 
 body[data-mobile] .legend {
 	grid-area: legend;
-	position: static;
+	position: relative;
 	inset: auto;
 	place-self: center;
 	width: fit-content;
 	max-width: 100%;
+	backdrop-filter: blur(5px);
 }
 
 /* ==========================================================================
@@ -93,8 +94,8 @@ body[data-mobile] .legend ul {
 	max-width: 100%;
 	break-inside: avoid;
 
-	word-break: break-word;
-	overflow-wrap: anywhere;
+	overflow-wrap: normal;
+	word-break: normal;
 	pointer-events: auto;
 }
 
