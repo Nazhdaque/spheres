@@ -1,5 +1,5 @@
 import "../css/style.css";
-import { settings } from "./settings.js";
+import { settings, nextPaint, SORT_MODES } from "./settings.js";
 import { ParseError } from "./DataParser.js";
 import DataSource from "./DataSource.js";
 import DomRenderer from "./DomRenderer.js";
@@ -30,6 +30,12 @@ class App {
 	#rootEl;
 	#baseSettings;
 	#state = null;
+	#layoutMeta = {
+		desiredCols: 1,
+		userPinnedCols: false,
+		avgLen: 12,
+		maxWordLen: 8,
+	};
 	#defaultTitle = document.title;
 
 	#dataSource;
@@ -46,6 +52,7 @@ class App {
 		legendNav: null,
 		shortcuts: null,
 	};
+	#baseItems = [];
 	#hoveredPair = null;
 
 	#appAbortCtrl = null;
@@ -119,6 +126,7 @@ class App {
 			legendNav: null,
 			shortcuts: null,
 		};
+		this.#baseItems = [];
 		this.#hoveredPair = null;
 	}
 
@@ -140,6 +148,21 @@ class App {
 		);
 	}
 
+	#applyLegendLayoutState(layout) {
+		Object.assign(this.#state, {
+			legendCols: layout.cols,
+			legendWidth: layout.width,
+			legendMode: layout.mode,
+		});
+
+		this.#layoutMeta = {
+			desiredCols: layout.cols,
+			userPinnedCols: false,
+			avgLen: layout.avgLen,
+			maxWordLen: layout.maxWordLen,
+		};
+	}
+
 	#mount(parsed) {
 		this.#teardownView();
 
@@ -153,16 +176,7 @@ class App {
 		};
 
 		const rendered = DomRenderer.render(parsed, this.#rootEl, this.#state);
-		const { cols, width, mode, avgLen } = rendered.legendLayout;
-
-		Object.assign(this.#state, {
-			legendCols: cols,
-			_desiredLegendCols: cols,
-			_userPinnedCols: false,
-			legendWidth: width,
-			legendMode: mode,
-			_legendAvgLen: avgLen,
-		});
+		this.#applyLegendLayoutState(rendered.legendLayout);
 
 		document.title = rendered.title || this.#defaultTitle;
 
@@ -171,6 +185,21 @@ class App {
 			legendList: rendered.legendList,
 			spheres: rendered.spheresContainer,
 		};
+
+		const spheresArr = Array.from(rendered.spheresContainer.children);
+		const legendsArr = Array.from(rendered.legendItems);
+		const len = spheresArr.length;
+		const isReverse = Boolean(this.#state.reverse);
+
+		this.#baseItems = parsed.items.map((item, i) => {
+			const domIdx = isReverse ? len - 1 - i : i;
+			return {
+				value: item.value,
+				legend: item.legend,
+				sphere: spheresArr[domIdx],
+				legendEl: legendsArr[domIdx],
+			};
+		});
 
 		this.#view = {
 			scale: new ScaleManager(this.#dom.spheres, rendered.legendItems),
@@ -185,18 +214,24 @@ class App {
 				legendWrapperEl: this.#dom.legend,
 				legendListEl: this.#dom.legendList,
 				settings: this.#state,
+				layoutMeta: this.#layoutMeta,
 				helpModal: this.#helpModal,
 				media: this.#media,
-				onReverse: () => this.#handleReverse(),
+				onReverse: () => this.#reorderSpheres(),
+				onSort: () => this.#cycleSort(),
 				onOverlapChange: desired => this.#applyOverlap(desired),
 				onToggleWide: () => this.#applyOverlap(),
 				onToggleMobile: () => {
 					this.#mobilePinned = true;
 					this.#refreshLayout({ resetScroll: true });
 				},
+				onToggleLegend: () => this.#toggleLegend(),
 				onEditTitle: () => this.#startTitleEdit(),
 				onLegendLayoutChange: () => this.#refreshLayout(),
 				onClearPins: () => this.#clearAllPins(),
+				onResetSpheres: () => this.#resetSpheres(),
+				onResetLegend: () => this.#resetLegend(),
+				onResetMedia: () => this.#media?.resetAdjustments(),
 				onReset: () => this.#resetAll(),
 			}),
 		};
@@ -214,20 +249,23 @@ class App {
 		const isMobile = Boolean(this.#state.mobile);
 		document.body.toggleAttribute("data-mobile", isMobile);
 
-		if (this.#state.legendMode === "block" && this.#dom.legendList) {
+		if (
+			this.#state.legendMode === "block" &&
+			this.#dom.legendList &&
+			!this.#dom.legend?.hidden
+		) {
 			const count = this.#dom.legendList.children.length;
 			const targetCols = isMobile
 				? LegendLayout.computeResponsiveCols({
 						count,
-						desiredCols:
-							this.#state._desiredLegendCols ?? this.#state.legendCols,
+						desiredCols: this.#layoutMeta.desiredCols,
 						widthVw: this.#state.legendWidth,
-						avgLen: this.#state._legendAvgLen,
+						avgLen: this.#layoutMeta.avgLen,
 						zoom: this.#state.legendZoom,
 						isMobile: true,
-						userPinnedCols: Boolean(this.#state._userPinnedCols),
+						userPinnedCols: this.#layoutMeta.userPinnedCols,
 					})
-				: (this.#state._desiredLegendCols ?? this.#state.legendCols);
+				: this.#layoutMeta.desiredCols;
 
 			if (this.#state.legendCols !== targetCols) {
 				this.#state.legendCols = targetCols;
@@ -235,7 +273,9 @@ class App {
 			}
 		}
 
-		LegendLayout.fitBounds(this.#dom.legend);
+		if (!this.#dom.legend?.hidden) {
+			LegendLayout.fitBounds(this.#dom.legend);
+		}
 		this.#view.scale.invalidateMetrics();
 		this.#applyOverlap();
 
@@ -246,7 +286,9 @@ class App {
 
 	#shouldUseMobile() {
 		if (this.#mobileQuery.matches) return true;
-		if (!this.#dom.legend || !this.#dom.spheres) return false;
+		if (!this.#dom.legend || !this.#dom.spheres || this.#dom.legend.hidden) {
+			return false;
+		}
 
 		const wasMobile = document.body.hasAttribute("data-mobile");
 		const wasWide = document.body.hasAttribute("data-wide");
@@ -294,9 +336,16 @@ class App {
 		});
 	}
 
+	#toggleLegend() {
+		if (!this.#dom.legend) return;
+		this.#dom.legend.hidden = !this.#dom.legend.hidden;
+		this.#refreshLayout({ checkCollision: true });
+	}
+
 	#startTitleEdit() {
 		if (!this.#dom.legend || !this.#state) return;
 
+		this.#dom.legend.hidden = false;
 		this.#titleEditor.start(
 			this.#dom.legend,
 			this.#state.title ?? "",
@@ -311,20 +360,87 @@ class App {
 		);
 	}
 
-	#handleReverse() {
+	#getOrderedItems(sort = this.#state.sort, reverse = this.#state.reverse) {
+		const ordered = [...this.#baseItems];
+		if (sort === "asc") {
+			ordered.sort((a, b) => a.value - b.value);
+		} else if (sort === "desc") {
+			ordered.sort((a, b) => b.value - a.value);
+		}
+		return reverse ? ordered.reverse() : ordered;
+	}
+
+	#applyOrder() {
+		if (!this.#baseItems.length || !this.#state) return;
+
+		const ordered = this.#getOrderedItems();
+		DomRenderer.applyOrder(
+			this.#dom.spheres,
+			this.#dom.legendList,
+			ordered.map(({ sphere, legendEl }) => ({ sphere, legend: legendEl })),
+			false,
+		);
+		this.#view.scale?.syncOrder(this.#dom.legendList.children);
+		this.#view.spheresNav?.syncItems();
+		this.#view.legendNav?.syncItems();
+	}
+
+	#cycleSort() {
+		if (!this.#state || !this.#dom.spheres) return;
+
+		const currentSpheres = Array.from(this.#dom.spheres.children);
+		const isSameOrder = items =>
+			items.every((item, idx) => item.sphere === currentSpheres[idx]);
+
+		let idx = SORT_MODES.indexOf(this.#state.sort);
+		for (let step = 0; step < SORT_MODES.length; step++) {
+			idx = (idx + 1) % SORT_MODES.length;
+			const candidate = SORT_MODES[idx];
+			if (!isSameOrder(this.#getOrderedItems(candidate))) {
+				this.#state.sort = candidate;
+				break;
+			}
+		}
+
+		this.#reorderSpheres();
+	}
+
+	#reorderSpheres() {
 		const container = this.#dom.spheres;
-		if (container) {
+		if (!container) return;
+
+		const spheres = Array.from(container.children);
+		for (const el of spheres) el.style.transform = "";
+
+		const firstLeft = new Map(
+			spheres.map(el => [el, el.getBoundingClientRect().left]),
+		);
+
+		this.#applyOrder();
+
+		const deltas = new Map();
+		for (const el of spheres) {
+			const dx = (firstLeft.get(el) ?? 0) - el.getBoundingClientRect().left;
+			if (Math.abs(dx) > 0.5) deltas.set(el, dx);
+		}
+
+		if (deltas.size > 0) {
 			container.setAttribute("data-no-transition", "");
-			requestAnimationFrame(() => {
-				requestAnimationFrame(() => {
-					container.removeAttribute("data-no-transition");
-				});
+			for (const [el, dx] of deltas) {
+				const isRaised = el.classList.contains(App.#CLASSES.pinned);
+				el.style.transform = isRaised
+					? `translate3d(${dx}px, var(--jump-height), 0) scale(var(--scale-factor), var(--scale-factor))`
+					: `translate3d(${dx}px, 0, 0) scale(1, 1)`;
+			}
+
+			nextPaint(() => {
+				container.removeAttribute("data-no-transition");
+				for (const el of deltas.keys()) {
+					el.style.transform = "";
+				}
 			});
 		}
 
-		DomRenderer.reverseLegend(this.#dom.legendList);
-		this.#view.scale?.syncLegend(this.#dom.legendList.children);
-		this.#view.legendNav?.syncItems();
 		this.#resetSpheresScroll();
 	}
 
@@ -350,6 +466,60 @@ class App {
 		for (const el of this.#rootEl.querySelectorAll(`.${pinned}`)) {
 			el.classList.remove(pinned);
 		}
+	}
+
+	#resetSpheres() {
+		if (!this.#state || !this.#dom.spheres) return;
+
+		const { scale, sort, reverse, layerOrder, overlapRatio } =
+			this.#baseSettings;
+
+		Object.assign(this.#state, {
+			scale,
+			sort,
+			reverse,
+			layerOrder,
+			overlapRatio,
+		});
+
+		this.#dom.spheres.dataset.scale = scale;
+		this.#dom.spheres.style.setProperty(
+			"--layer-order",
+			layerOrder ? "1" : "0",
+		);
+
+		this.#reorderSpheres();
+		this.#state.overlapRatio = this.#applyOverlap(overlapRatio) ?? overlapRatio;
+	}
+
+	#resetLegend() {
+		if (!this.#state || !this.#dom.legend || !this.#dom.legendList) return;
+
+		this.#dom.legend.hidden = false;
+
+		const layout = LegendLayout.compute(this.#baseItems, {
+			legendZoom: this.#baseSettings.legendZoom,
+		});
+
+		Object.assign(this.#state, {
+			legendPlace: this.#baseSettings.legendPlace,
+			legendZoom: this.#baseSettings.legendZoom,
+		});
+		this.#applyLegendLayoutState(layout);
+
+		this.#dom.legend.style.setProperty("--width", String(layout.width));
+		this.#dom.legend.style.setProperty(
+			"--place",
+			this.#baseSettings.legendPlace,
+		);
+		this.#dom.legend.style.setProperty(
+			"--zoom",
+			String(this.#baseSettings.legendZoom),
+		);
+		this.#dom.legendList.style.setProperty("--col", String(layout.cols));
+		this.#dom.legendList.style.setProperty("--mode", layout.mode);
+
+		this.#refreshLayout();
 	}
 
 	async #resetAll() {

@@ -28,10 +28,7 @@
 
 .spheres > * {
 	grid-row: 1;
-	grid-column: calc(
-		(1 - var(--is-reverse, 0)) * sibling-index() + var(--is-reverse, 0) *
-			(sibling-count() - sibling-index() + 1)
-	);
+	grid-column: sibling-index();
 }
 
 body[data-mobile] .spheres {
@@ -54,8 +51,7 @@ body[data-wide] .spheres {
 	justify-self: safe center;
 }
 
-.spheres:not([style*="--is-reverse: 1"]) > :first-child,
-.spheres[style*="--is-reverse: 1"] > :last-child {
+.spheres > :first-child {
 	margin-inline-start: 0;
 }
 

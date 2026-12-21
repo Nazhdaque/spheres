@@ -27,6 +27,10 @@
 	backdrop-filter: blur(5px) brightness(2);
 }
 
+.legend[hidden] {
+	display: none;
+}
+
 body[data-mobile] .legend {
 	grid-area: legend;
 	position: relative;
@@ -77,12 +81,11 @@ body[data-mobile] .legend {
 	gap: var(--row-gap) 1.5em;
 	columns: var(--col, 1);
 	column-gap: 2em;
-	margin-bottom: calc(var(--row-gap) * -1);
 	pointer-events: none;
 }
 
-.legend ul[style*="--mode: flex"] {
-	margin-bottom: 0;
+body[data-mobile] .legend ul {
+	gap: var(--row-gap) 1.25em;
 }
 
 body[data-mobile] .legend ul {
@@ -94,17 +97,19 @@ body[data-mobile] .legend ul {
    ========================================================================== */
 .legend li {
 	display: grid;
-	grid-template-columns: min-content auto;
+	grid-template-columns: min-content minmax(0, 1fr);
 	gap: 0.75em;
 	margin-bottom: var(--row-gap);
 	max-width: 100%;
 	break-inside: avoid;
 
+	text-wrap: pretty;
 	overflow-wrap: normal;
 	word-break: normal;
 	pointer-events: auto;
 }
 
+.legend li:last-child,
 .legend ul[style*="--mode: flex"] li {
 	margin-bottom: 0;
 }

@@ -9,6 +9,8 @@ export class ParseError extends Error {
 }
 
 export default class DataParser {
+	static #HEX_COLOR_PATTERN = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+
 	static #VALUE_PATTERN =
 		/^([^\d+-]*?)([+-]?\d(?:[\s\u00A0]*\d)*(?:[.,]\d+)?)(.*)$/;
 
@@ -36,18 +38,11 @@ export default class DataParser {
 
 		const items = [];
 
-		for (const [rawColor = "", rawValue = "", rawLegend = ""] of data ?? []) {
-			const trimmedValue = rawValue.trim();
-			if (!trimmedValue) continue;
-
-			const parsedItem = this.#parseValueCell(trimmedValue);
-			if (!parsedItem) continue;
-
-			items.push({
-				color: rawColor.trim() || "#888888",
-				legend: rawLegend.trim(),
-				...parsedItem,
-			});
+		for (const row of data ?? []) {
+			const parsedRow = this.#parseRow(row);
+			if (parsedRow) {
+				items.push(parsedRow);
+			}
 		}
 
 		if (items.length === 0) {
@@ -55,6 +50,42 @@ export default class DataParser {
 		}
 
 		return { items, meta: {} };
+	}
+
+	static #parseRow(row) {
+		if (!Array.isArray(row) || row.length === 0) return null;
+
+		let color = null;
+		let parsedValue = null;
+		const textCells = [];
+
+		for (const rawCell of row) {
+			const cell = (rawCell ?? "").trim();
+			if (!cell) continue;
+
+			if (!color && this.#HEX_COLOR_PATTERN.test(cell)) {
+				color = cell;
+				continue;
+			}
+
+			if (!parsedValue) {
+				const candidate = this.#parseValueCell(cell);
+				if (candidate) {
+					parsedValue = candidate;
+					continue;
+				}
+			}
+
+			textCells.push(cell);
+		}
+
+		if (!parsedValue) return null;
+
+		return {
+			color: color || "#888888",
+			legend: textCells[0] ?? "",
+			...parsedValue,
+		};
 	}
 
 	static #parseValueCell(rawCell) {

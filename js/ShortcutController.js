@@ -4,7 +4,6 @@ import {
 	SETTING_RANGES,
 	clampStep,
 	isTypingTarget,
-	settings as defaultSettings,
 } from "./settings.js";
 import LegendLayout from "./LegendLayout.js";
 
@@ -13,6 +12,7 @@ export default class ShortcutController {
 	#legendWrapperEl;
 	#legendListEl;
 	#settings;
+	#layoutMeta;
 	#callbacks;
 	#helpModal;
 	#media;
@@ -23,31 +23,43 @@ export default class ShortcutController {
 		legendWrapperEl,
 		legendListEl,
 		settings,
+		layoutMeta,
 		helpModal,
 		media,
 		onReverse,
+		onSort,
 		onOverlapChange,
 		onToggleWide,
 		onToggleMobile,
+		onToggleLegend,
 		onEditTitle,
 		onLegendLayoutChange,
 		onClearPins,
+		onResetSpheres,
+		onResetLegend,
+		onResetMedia,
 		onReset,
 	}) {
 		this.#spheresEl = spheresEl;
 		this.#legendWrapperEl = legendWrapperEl;
 		this.#legendListEl = legendListEl;
 		this.#settings = settings;
+		this.#layoutMeta = layoutMeta;
 		this.#helpModal = helpModal;
 		this.#media = media;
 		this.#callbacks = {
 			onReverse,
+			onSort,
 			onOverlapChange,
 			onToggleWide,
 			onToggleMobile,
+			onToggleLegend,
 			onEditTitle,
 			onLegendLayoutChange,
 			onClearPins,
+			onResetSpheres,
+			onResetLegend,
+			onResetMedia,
 			onReset,
 		};
 
@@ -107,28 +119,30 @@ export default class ShortcutController {
 
 		const isMobile = document.body.hasAttribute("data-mobile");
 		const maxViewportWidth = isMobile ? 96 : SETTING_RANGES.legendWidth.max;
+		const avgLen = this.#layoutMeta?.avgLen ?? 12;
 		const maxScreenCols = Math.min(
 			SETTING_RANGES.legendCols.max,
 			LegendLayout.computeMaxSafeCols(
 				count,
 				maxViewportWidth,
-				this.#settings._legendAvgLen,
+				avgLen,
 				this.#settings.legendZoom,
 			),
 		);
 
-		const clamped = Math.min(maxScreenCols, Math.max(1, desiredCols));
-		const resolved = LegendLayout.resolveCols(clamped, count);
+		const resolved = Math.min(maxScreenCols, Math.max(1, desiredCols));
 
 		this.#settings.legendCols = resolved;
-		this.#settings._desiredLegendCols = resolved;
-		this.#settings._userPinnedCols = true;
+		if (this.#layoutMeta) {
+			this.#layoutMeta.desiredCols = resolved;
+			this.#layoutMeta.userPinnedCols = true;
+		}
 		this.#legendListEl.style.setProperty("--col", String(resolved));
 
 		if (!isMobile) {
 			const fitWidth = LegendLayout.computeWidthForCols(
 				resolved,
-				this.#settings._legendAvgLen,
+				avgLen,
 				this.#settings.legendZoom,
 			);
 			this.#settings.legendWidth = fitWidth;
@@ -160,17 +174,12 @@ export default class ShortcutController {
 		}
 
 		if (dir < 0 && this.#settings.legendMode === "block") {
-			const cols = this.#settings.legendCols || 1;
-			const zoom = this.#settings.legendZoom || 1;
-			const minReasonablePx = cols * 115 * zoom + (cols - 1) * 28 + 36;
-			const isOverflowing =
-				this.#legendListEl.scrollWidth > this.#legendListEl.clientWidth + 1;
+			const items = Array.from(this.#legendListEl.children);
+			const isOverflowing = items.some(
+				li => li.scrollWidth > li.clientWidth + 1,
+			);
 
-			if (
-				newWidthPx < minReasonablePx ||
-				isOverflowing ||
-				newWidthPx >= prevWidthPx
-			) {
+			if (isOverflowing || newWidthPx >= prevWidthPx) {
 				this.#settings.legendWidth = prevSetting;
 				this.#legendWrapperEl.style.setProperty("--width", String(prevSetting));
 				this.#callbacks.onLegendLayoutChange?.();
@@ -227,7 +236,12 @@ export default class ShortcutController {
 	#resolveAction(e) {
 		const { code, shiftKey, altKey } = e;
 
-		if (shiftKey && !altKey) {
+		if (shiftKey && altKey) {
+			if (code === "KeyR") return () => this.#callbacks.onReset?.();
+			return null;
+		}
+
+		if (shiftKey) {
 			if (code === "Digit0") return () => this.#toggleLegendMode();
 			if (/^Digit[1-9]$/.test(code)) {
 				const cols = Number(code.slice(5));
@@ -241,30 +255,26 @@ export default class ShortcutController {
 				ArrowDown: () => this.#stepLegendZoom(-1),
 				KeyC: () => this.#cycleLegendPlace(),
 				KeyT: () => this.#callbacks.onEditTitle?.(),
+				KeyL: () => this.#callbacks.onToggleLegend?.(),
+				KeyR: () => this.#callbacks.onResetLegend?.(),
 			};
 			return shiftActions[code];
 		}
 
-		if (altKey && !shiftKey) {
+		if (altKey) {
 			const altActions = {
-				Digit0: () => this.#media?.resetAdjustments(),
+				KeyL: () => this.#media?.toggleLogo(),
 				ArrowRight: () => this.#media?.stepLogoZoom(1),
 				ArrowLeft: () => this.#media?.stepLogoZoom(-1),
+				KeyB: () => this.#media?.toggleBackground(),
 				ArrowUp: () => this.#media?.stepBgBrightness(1),
 				ArrowDown: () => this.#media?.stepBgBrightness(-1),
+				KeyR: () => this.#callbacks.onResetMedia?.(),
 			};
 			return altActions[code];
 		}
 
-		if (shiftKey || altKey) return null;
-
 		const baseActions = {
-			Digit0: () => {
-				const next =
-					this.#callbacks.onOverlapChange?.(defaultSettings.overlapRatio) ??
-					defaultSettings.overlapRatio;
-				this.#settings.overlapRatio = next;
-			},
 			ArrowRight: () => {
 				const next = this.#stepValue("overlapRatio", -1);
 				this.#settings.overlapRatio =
@@ -277,13 +287,13 @@ export default class ShortcutController {
 			},
 			ArrowDown: () => {
 				const on = this.#toggleFlag("reverse");
-				this.#spheresEl.style.setProperty("--is-reverse", on ? "1" : "0");
 				this.#callbacks.onReverse?.(on);
 			},
 			ArrowUp: () => {
 				const on = this.#toggleFlag("layerOrder");
 				this.#spheresEl.style.setProperty("--layer-order", on ? "1" : "0");
 			},
+			KeyO: () => this.#callbacks.onSort?.(),
 			KeyS: () => {
 				const idx = SCALE_MODES.indexOf(this.#settings.scale);
 				const next = SCALE_MODES[(idx + 1) % SCALE_MODES.length];
@@ -299,9 +309,7 @@ export default class ShortcutController {
 				const mobile = this.#toggleFlag("mobile");
 				this.#callbacks.onToggleMobile?.(mobile);
 			},
-			KeyR: () => this.#callbacks.onReset?.(),
-			KeyL: () => this.#media?.toggleLogo(),
-			KeyB: () => this.#media?.toggleBackground(),
+			KeyR: () => this.#callbacks.onResetSpheres?.(),
 		};
 
 		return baseActions[code];

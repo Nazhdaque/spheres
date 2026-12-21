@@ -3,7 +3,6 @@ class ElementNavigation {
 	#itemsSelector;
 	#items = [];
 	#currentIdx = -1;
-	#isReverse = false;
 	#abortCtrl = new AbortController();
 
 	constructor(containerSelector, itemsSelector = null) {
@@ -78,14 +77,6 @@ class ElementNavigation {
 		this.#container.addEventListener("keydown", e => this.#handleKeyDown(e), {
 			signal,
 		});
-		this.#container.addEventListener(
-			"focusin",
-			() => {
-				this.#isReverse =
-					this.#container.style.getPropertyValue("--is-reverse") === "1";
-			},
-			{ signal },
-		);
 		this.#container.addEventListener("focusout", e => this.#handleFocusOut(e), {
 			signal,
 		});
@@ -94,8 +85,8 @@ class ElementNavigation {
 	#handleKeyDown(e) {
 		if (e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
 
-		let isStepDown = e.key === "ArrowDown" || e.key === "ArrowRight";
-		let isStepUp = e.key === "ArrowUp" || e.key === "ArrowLeft";
+		const isStepDown = e.key === "ArrowDown" || e.key === "ArrowRight";
+		const isStepUp = e.key === "ArrowUp" || e.key === "ArrowLeft";
 		const isAction = e.key === "Enter" || e.key === " ";
 
 		if (!isStepDown && !isStepUp && !isAction) return;
@@ -104,10 +95,6 @@ class ElementNavigation {
 		if (isAction) {
 			this.currentItem?.click();
 			return;
-		}
-
-		if (this.#isReverse) {
-			[isStepDown, isStepUp] = [isStepUp, isStepDown];
 		}
 
 		this.#deactivateCurrent();

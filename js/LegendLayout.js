@@ -1,141 +1,193 @@
 export default class LegendLayout {
 	static #CONFIG = Object.freeze({
-		minViewportPx: 320,
+		baseFontSizePx: 13.6,
+		charWidthEm: 0.58,
+		markerAndGapEm: 1.85,
+		colGapEm: 2,
+		chromeEm: 2.66,
+		minColWidthPx: 115,
+		maxColWidthPx: 235,
+		minWidthVw: 18,
+		desktopMaxWidthVw: 75,
+		mobileMaxWidthVw: 96,
+		flexCharThreshold: 14,
+		flexMaxItems: 8,
+		maxCols: 9,
 		defaultViewportPx: 1440,
-		charWidthPx: 7.5,
-		markerPaddingPx: 52,
-		innerGutterPx: 44,
-		minColWidthPx: 105,
-		maxColWidthPx: 220,
-		minAutoWidthVw: 20,
-		maxAutoWidthVw: 85,
-		minFlexWidthVw: 48,
-		maxFlexWidthVw: 68,
-		shortLabelLimit: 11,
-		flexItemThreshold: 14,
 	});
 
-	static #getViewportWidth() {
-		return Math.max(
-			this.#CONFIG.minViewportPx,
-			document.documentElement.clientWidth || this.#CONFIG.defaultViewportPx,
+	static #metrics(zoom = 1) {
+		const { baseFontSizePx, colGapEm, chromeEm, defaultViewportPx } =
+			this.#CONFIG;
+		const pxPerEm = baseFontSizePx * zoom;
+		return {
+			pxPerEm,
+			gapPx: colGapEm * pxPerEm,
+			chromePx: chromeEm * pxPerEm,
+			vwPx: document.documentElement.clientWidth || defaultViewportPx,
+		};
+	}
+
+	static analyzeItems(items) {
+		if (!items.length) return { targetLen: 12, maxWordLen: 8 };
+
+		let totalLen = 0;
+		let maxTwoWordLen = 0;
+		let maxWordLen = 8;
+
+		for (const item of items) {
+			const text = (item.legend ?? "").trim();
+			totalLen += text.length;
+
+			const words = text.split(/\s+/);
+			for (const w of words) {
+				const cleanLen = w.replace(/[^a-zA-Zа-яА-ЯёЁ0-9-]/g, "").length;
+				if (cleanLen > maxWordLen) maxWordLen = cleanLen;
+			}
+
+			const significantWords = words.filter(
+				word => word.replace(/[^a-zA-Zа-яА-ЯёЁ0-9]/g, "").length > 3,
+			);
+
+			if (significantWords.length <= 2 && text.length > maxTwoWordLen) {
+				maxTwoWordLen = text.length;
+			}
+		}
+
+		const avgLen = totalLen / items.length;
+		return {
+			targetLen: Math.max(avgLen, maxTwoWordLen),
+			maxWordLen,
+		};
+	}
+
+	static getMinColWidth(targetLen, zoom = 1) {
+		const { charWidthEm, markerAndGapEm, minColWidthPx, maxColWidthPx } =
+			this.#CONFIG;
+		const { pxPerEm } = this.#metrics(zoom);
+		const idealPx = (targetLen * charWidthEm + markerAndGapEm) * pxPerEm;
+		return Math.min(
+			maxColWidthPx * zoom,
+			Math.max(minColWidthPx * zoom, idealPx),
 		);
 	}
 
-	static getMinColWidth(avgLen = 16, zoom = 1) {
-		const C = this.#CONFIG;
-		const base = Math.max(
-			C.minColWidthPx,
-			Math.min(
-				C.maxColWidthPx,
-				Math.round(avgLen * C.charWidthPx + C.markerPaddingPx),
-			),
+	static computeMinReasonableWidth(cols, maxWordLen = 10, zoom = 1) {
+		const { charWidthEm, markerAndGapEm, minColWidthPx } = this.#CONFIG;
+		const { pxPerEm, gapPx, chromePx } = this.#metrics(zoom);
+		const wordColPx =
+			(maxWordLen * charWidthEm + markerAndGapEm + 0.6) * pxPerEm;
+		const colPx = Math.max(minColWidthPx * zoom, wordColPx);
+		return colPx * cols + Math.max(0, cols - 1) * gapPx + chromePx;
+	}
+
+	static computeWidthForCols(cols, targetLen, zoom = 1) {
+		const { minWidthVw, desktopMaxWidthVw } = this.#CONFIG;
+		const { gapPx, chromePx, vwPx } = this.#metrics(zoom);
+		const colPx = this.getMinColWidth(targetLen, zoom);
+		const totalPx = colPx * cols + Math.max(0, cols - 1) * gapPx + chromePx;
+
+		const widthVw = Math.ceil((totalPx / vwPx) * 100);
+		return Math.min(desktopMaxWidthVw, Math.max(minWidthVw, widthVw));
+	}
+
+	static computeMaxSafeCols(count, widthVw, targetLen, zoom = 1) {
+		const { maxCols } = this.#CONFIG;
+		const { gapPx, chromePx, vwPx } = this.#metrics(zoom);
+		const availPx = (widthVw / 100) * vwPx - chromePx;
+		const minColPx = this.getMinColWidth(targetLen, zoom);
+
+		const maxByWidth = Math.floor((availPx + gapPx) / (minColPx + gapPx));
+		return Math.min(count, maxCols, Math.max(1, maxByWidth));
+	}
+
+	static resolveCols(desiredCols, count) {
+		if (count <= 1 || desiredCols <= 1) return 1;
+
+		let cols = Math.min(desiredCols, count);
+		while (cols > 1) {
+			const rows = Math.ceil(count / cols);
+			const lastColItems = count - rows * (cols - 1);
+			if (rows >= 2 && lastColItems >= Math.ceil(rows / 2)) {
+				return cols;
+			}
+			cols--;
+		}
+		return 1;
+	}
+
+	static compute(items, opts = {}) {
+		const count = items.length;
+		const zoom = opts.legendZoom ?? 1;
+		const { targetLen: avgLen, maxWordLen } = this.analyzeItems(items);
+
+		const {
+			flexCharThreshold,
+			flexMaxItems,
+			desktopMaxWidthVw,
+			mobileMaxWidthVw,
+		} = this.#CONFIG;
+		const isShort = avgLen <= flexCharThreshold && count <= flexMaxItems;
+		const mode = opts.legendMode ?? (isShort ? "flex" : "block");
+
+		if (mode === "flex") {
+			return {
+				cols: 1,
+				width: opts.legendWidth ?? mobileMaxWidthVw,
+				mode: "flex",
+				avgLen,
+				maxWordLen,
+			};
+		}
+
+		let preferredCols = 1;
+		if (count >= 16) preferredCols = 4;
+		else if (count >= 9) preferredCols = 3;
+		else if (count >= 4) preferredCols = 2;
+
+		const maxAllowed = this.computeMaxSafeCols(
+			count,
+			desktopMaxWidthVw,
+			avgLen,
+			zoom,
 		);
-		return Math.round(base * zoom);
-	}
+		const rawCols = opts.legendCols ?? Math.min(maxAllowed, preferredCols);
+		const cols = this.resolveCols(rawCols, count);
+		const width =
+			opts.legendWidth ?? this.computeWidthForCols(cols, avgLen, zoom);
 
-	static computeWidthForCols(cols, avgLen = 16, zoom = 1) {
-		const C = this.#CONFIG;
-		const vwPx = this.#getViewportWidth();
-		const colPx = this.getMinColWidth(avgLen, zoom);
-		const rawVw = Math.ceil(
-			((colPx * cols + C.innerGutterPx + 12) / vwPx) * 100,
-		);
-		return Math.min(C.maxAutoWidthVw, Math.max(C.minAutoWidthVw, rawVw));
-	}
-
-	static resolveCols(desiredCols, itemCount) {
-		if (!itemCount || itemCount <= 1) return 1;
-		const clamped = Math.min(itemCount, Math.max(1, Math.round(desiredCols)));
-		const rows = Math.ceil(itemCount / clamped);
-		return Math.ceil(itemCount / rows);
-	}
-
-	static computeMaxSafeCols(count, widthVw, avgLen = 16, zoom = 1) {
-		if (count <= 1) return 1;
-		const C = this.#CONFIG;
-		const vwPx = this.#getViewportWidth();
-		const availablePx = (widthVw / 100) * vwPx - C.innerGutterPx;
-		const minColPx = this.getMinColWidth(avgLen, zoom);
-		const byWidth = Math.max(1, Math.floor(availablePx / minColPx));
-		return Math.min(count, Math.max(1, byWidth));
+		return { cols, width, mode: "block", avgLen, maxWordLen };
 	}
 
 	static computeResponsiveCols({
 		count,
 		desiredCols,
 		widthVw,
-		avgLen = 16,
+		avgLen,
 		zoom = 1,
 		isMobile = false,
 		userPinnedCols = false,
 	}) {
-		if (!count || count <= 1) return 1;
+		if (count <= 1) return 1;
 
-		const effectiveWidth = isMobile ? 96 : widthVw;
-		const maxSafe = this.computeMaxSafeCols(
+		const effectiveWidth = isMobile ? this.#CONFIG.mobileMaxWidthVw : widthVw;
+		const maxCols = this.computeMaxSafeCols(
 			count,
 			effectiveWidth,
 			avgLen,
 			zoom,
 		);
+		const target = Math.min(maxCols, Math.max(1, desiredCols));
 
-		const target =
-			isMobile && !userPinnedCols
-				? Math.max(desiredCols, Math.min(4, maxSafe))
-				: desiredCols;
-
-		return this.resolveCols(Math.min(target, maxSafe), count);
-	}
-
-	static compute(items, opts = {}) {
-		const count = items.length;
-		if (!count) {
-			return { cols: 1, width: 25, mode: "block", maxSafeCols: 1, avgLen: 10 };
-		}
-
-		const C = this.#CONFIG;
-		const zoom = opts.legendZoom ?? 1;
-		const totalLen = items.reduce(
-			(sum, item) =>
-				sum + Math.min(34, Math.max(4, (item.legend ?? "").length)),
-			0,
-		);
-		const avgLen = totalLen / count;
-		const isShortLabels = avgLen <= C.shortLabelLimit;
-
-		const autoMode = count > C.flexItemThreshold ? "flex" : "block";
-		const mode = opts.legendMode ?? autoMode;
-
-		let autoCols = 1;
-		if (count <= 5) {
-			autoCols = 1;
-		} else if (count <= 12) {
-			autoCols = isShortLabels ? 3 : 2;
-		} else {
-			autoCols = isShortLabels ? 4 : 3;
-		}
-
-		const cols = this.resolveCols(opts.legendCols ?? autoCols, count);
-		const autoWidth =
-			mode === "flex"
-				? Math.min(
-						C.maxFlexWidthVw,
-						Math.max(C.minFlexWidthVw, Math.round(42 + count * 1.1)),
-					)
-				: this.computeWidthForCols(cols, avgLen, zoom);
-
-		const width = opts.legendWidth ?? autoWidth;
-		const maxSafeCols = this.computeMaxSafeCols(count, width, avgLen, zoom);
-
-		return { cols, width, mode, maxSafeCols, avgLen };
+		return userPinnedCols ? target : this.resolveCols(target, count);
 	}
 
 	static fitBounds(legendWrapper) {
-		const list = legendWrapper?.querySelector("ul");
-		if (!list) return;
+		if (!legendWrapper) return;
+		legendWrapper.style.width = "";
 
-		legendWrapper.style.removeProperty("width");
+		const list = legendWrapper.querySelector("ul");
+		if (!list) return;
 
 		if (
 			getComputedStyle(list).display !== "flex" ||

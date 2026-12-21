@@ -116,7 +116,6 @@ export default class DomRenderer {
 		const spheresList = document.createElement("ul");
 		spheresList.className = "spheres";
 		spheresList.dataset.scale = scaleMode;
-		spheresList.style.setProperty("--is-reverse", isReverse ? "1" : "0");
 		spheresList.style.setProperty("--layer-order", layerOrder ? "1" : "0");
 		if (opts.overlapRatio !== undefined) {
 			spheresList.style.setProperty(
@@ -125,19 +124,16 @@ export default class DomRenderer {
 			);
 		}
 
-		for (const item of data.items) {
+		const orderedItems = isReverse ? [...data.items].reverse() : data.items;
+
+		for (const item of orderedItems) {
 			const { l, c, h } = ColorConverter.hexToOklch(item.color);
 			const colorString = `oklch(${l} ${c} ${h})`;
 
 			const legendLi = document.createElement("li");
 			legendLi.style.setProperty("--c-main", colorString);
 			legendLi.textContent = item.legend;
-
-			if (isReverse) {
-				legendList.insertBefore(legendLi, legendList.firstChild);
-			} else {
-				legendList.appendChild(legendLi);
-			}
+			legendList.appendChild(legendLi);
 
 			const sphereLi = document.createElement("li");
 			sphereLi.style.setProperty("--value", item.value);
@@ -165,9 +161,11 @@ export default class DomRenderer {
 		};
 	}
 
-	static reverseLegend(legendList) {
-		if (!legendList) return;
-		const items = Array.from(legendList.children).reverse();
-		legendList.append(...items);
+	static applyOrder(spheresList, legendList, orderedPairs, isReverse) {
+		if (!spheresList || !legendList) return;
+
+		const pairs = isReverse ? [...orderedPairs].reverse() : orderedPairs;
+		spheresList.append(...pairs.map(pair => pair.sphere));
+		legendList.append(...pairs.map(pair => pair.legend));
 	}
 }

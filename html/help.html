@@ -1,63 +1,96 @@
 <dialog class="help-modal"
 				id="help-modal"
-				aria-labelledby="help-modal-quickstart">
+				aria-labelledby="help-modal-about">
 	<button type="button"
 					class="help-modal__close"
 					aria-label="Закрыть справку">
 		Закрыть <kbd>Esc</kbd>
 	</button>
 
-	<section class="help-modal__intro"
-					 aria-labelledby="help-modal-quickstart">
-		<header class="help-modal__header help-modal__header--top">
-			<h2 id="help-modal-quickstart">Быстрый старт</h2>
-		</header>
-		<p>
-			Заполните Excel / Google Таблицу с колонками <code>color</code> | <code>value</code> | <code>legend</code> (<a
-				 href="https://docs.google.com/spreadsheets/d/1OBo-0KQRA4OgzxjYRlrEtP5iba7Kc2_mlOu0Oq-RraE/edit?usp=sharing"
-				 target="_blank"
-				 rel="noopener noreferrer">попробовать готовые</a>), цвета — в hex. Кликните в таблицу → <kbd>Ctrl</kbd> +
-			<kbd>A</kbd> (выделить все), скопируйте → <kbd>Ctrl</kbd> + <kbd>C</kbd>, вставьте сюда → <kbd>Ctrl</kbd> +
-			<kbd>V</kbd>. Данные
-			сохраняются
-			в URL-хэше, ссылкой можно поделиться. Для
-			замены
-			фона или логотипа (файл должен называться
-			<code>logo</code>) просто перетащите файлы на экран.
-		</p>
-	</section>
-
-	<header class="help-modal__header">
-		<h2 id="help-modal-title">Управление и горячие клавиши</h2>
-	</header>
-
 	<div class="help-modal__grid">
+		<section class="help-modal__intro"
+						 aria-labelledby="help-modal-about">
+			<header class="help-modal__header help-modal__header--first">
+				<h2 id="help-modal-about">Spheres — генератор объёмной пузырьковой инфографики</h2>
+			</header>
+			<ul class="help-modal__bullets">
+				<li>Ваши данные, ваши цвета, ваш фон, ваш лого</li>
+				<li>Для живых демо и слайдов (полноэкранный скриншот = готовый слайд)</li>
+				<li>Моментально и очень просто: copy → paste → done!</li>
+				<li>Математически честные пропорции в <strong>сбалансированном</strong> диапазоне</li>
+				<li>Масштаб по площади, логарифму или диаметру</li>
+				<li>Понимает валюты, пробелы и сокращения (тыс., млн, млрд)</li>
+				<li>Работает в вашем браузере, данные никуда не передаются</li>
+				<li>Данные зашиваются в ссылку, которой можно поделиться</li>
+			</ul>
+		</section>
+
+		<section class="help-modal__intro"
+						 aria-labelledby="help-modal-quickstart">
+			<header class="help-modal__header help-modal__header--second">
+				<h2 id="help-modal-quickstart">Быстрый старт</h2>
+			</header>
+			<ul class="help-modal__bullets">
+				<li>
+					Заполните Excel / Google Таблицу (<a
+						 href="https://docs.google.com/spreadsheets/d/1OBo-0KQRA4OgzxjYRlrEtP5iba7Kc2_mlOu0Oq-RraE/edit?gid=0#gid=0"
+						 target="_blank"
+						 rel="noopener noreferrer">попробовать готовые</a>) с колонками <span
+								class="help-modal__key-line"><code>цвет</code> | <code>значение</code>
+						| <code>описание</code>. Цвета укажите hex-кодами</span>
+				</li>
+				<li>
+					Кликните в таблицу,
+					<span class="help-modal__key-line"><kbd>Ctrl</kbd> + <kbd>A</kbd> → выделить все,</span>
+					<span class="help-modal__key-line"><kbd>Ctrl</kbd> + <kbd>C</kbd> → скопировать,</span>
+					<span class="help-modal__key-line"><kbd>Ctrl</kbd> + <kbd>V</kbd> → вставить сюда</span>
+				</li>
+				<li>
+					Для замены фона или логотипа (файл должен называться
+					<code>logo</code>) просто перетащите файлы на экран
+				</li>
+				<li>Взаимодействуйте, управляйте с помощью горячих клавиш</li>
+			</ul>
+		</section>
+
+		<header class="help-modal__header help-modal__header--full">
+			<h2 id="help-modal-title">Управление и горячие клавиши</h2>
+		</header>
+
 		<section class="help-modal__section">
 			<h3>Сферы</h3>
 			<dl class="help-modal__list">
 				<div class="help-modal__row">
 					<dt><kbd>←</kbd> / <kbd>→</kbd></dt>
-					<dd>Сжать / раздвинуть (<kbd>0</kbd> — по умолчанию)</dd>
+					<dd>Сдвинуть / раздвинуть</dd>
 				</div>
 				<div class="help-modal__row">
 					<dt><kbd>↓</kbd></dt>
-					<dd>Порядок: прямой / обратный</dd>
+					<dd>Реверс: да / нет</dd>
 				</div>
 				<div class="help-modal__row">
 					<dt><kbd>↑</kbd></dt>
-					<dd>Слои: слева сверху / справа сверху</dd>
+					<dd>Наложение: слева / справа</dd>
+				</div>
+				<div class="help-modal__row">
+					<dt><kbd>O</kbd></dt>
+					<dd>Сортировка: по возрастанию / по убыванию / исходная</dd>
 				</div>
 				<div class="help-modal__row">
 					<dt><kbd>S</kbd></dt>
-					<dd>Шкала: площадь / логарифм / диаметр</dd>
+					<dd>Шкала: площадь (по умолчанию) / логарифм / диаметр</dd>
+				</div>
+				<div class="help-modal__row">
+					<dt><kbd>R</kbd></dt>
+					<dd>Сбросить настройки сфер</dd>
 				</div>
 				<div class="help-modal__row">
 					<dt><kbd>Клик</kbd> или <kbd>Пробел</kbd> под фокусом</dt>
-					<dd>Закрепить / открепить сферу</dd>
+					<dd>Закрепить / открепить</dd>
 				</div>
 				<div class="help-modal__row">
 					<dt><kbd>Esc</kbd></dt>
-					<dd>Открепить все сферы</dd>
+					<dd>Открепить все</dd>
 				</div>
 			</dl>
 		</section>
@@ -66,28 +99,36 @@
 			<h3>Легенда</h3>
 			<dl class="help-modal__list">
 				<div class="help-modal__row">
-					<dt><kbd>Shift</kbd> + <kbd>1</kbd> … <kbd>9</kbd></dt>
-					<dd>Количество колонок</dd>
-				</div>
-				<div class="help-modal__row">
-					<dt><kbd>Shift</kbd> + <kbd>0</kbd></dt>
-					<dd>Режим: колонки / строка</dd>
-				</div>
-				<div class="help-modal__row">
 					<dt><kbd>Shift</kbd> + <kbd>←</kbd> / <kbd>→</kbd></dt>
-					<dd>Ширина блока легенды</dd>
+					<dd>Ширина: шире / уже</dd>
 				</div>
 				<div class="help-modal__row">
 					<dt><kbd>Shift</kbd> + <kbd>↑</kbd> / <kbd>↓</kbd></dt>
-					<dd>Масштаб (зум) легенды</dd>
+					<dd>Размер: крупнее / мельче</dd>
 				</div>
 				<div class="help-modal__row">
 					<dt><kbd>Shift</kbd> + <kbd>C</kbd></dt>
-					<dd>Позиция по углам (по часовой)</dd>
+					<dd>Позиция: по углам (по часовой)</dd>
 				</div>
 				<div class="help-modal__row">
-					<dt><kbd>Shift</kbd> + <kbd>T</kbd> или клик по заголовку</dt>
+					<dt><kbd>Shift</kbd> + <kbd>T</kbd> или <kbd>Клик</kbd> по заголовку</dt>
 					<dd>Ввести / изменить заголовок</dd>
+				</div>
+				<div class="help-modal__row">
+					<dt><kbd>Shift</kbd> + <kbd>0</kbd></dt>
+					<dd>Вид: строка / колонки</dd>
+				</div>
+				<div class="help-modal__row">
+					<dt><kbd>Shift</kbd> + <kbd>1</kbd> … <kbd>9</kbd></dt>
+					<dd>Задать количество колонок</dd>
+				</div>
+				<div class="help-modal__row">
+					<dt><kbd>Shift</kbd> + <kbd>L</kbd></dt>
+					<dd>Скрыть / показать</dd>
+				</div>
+				<div class="help-modal__row">
+					<dt><kbd>Shift</kbd> + <kbd>R</kbd></dt>
+					<dd>Сбросить настройки легенды</dd>
 				</div>
 			</dl>
 		</section>
@@ -96,24 +137,24 @@
 			<h3>Логотип и фон</h3>
 			<dl class="help-modal__list">
 				<div class="help-modal__row">
-					<dt><kbd>L</kbd></dt>
-					<dd>Лого: вкл / откл</dd>
+					<dt><kbd>Alt</kbd> + <kbd>L</kbd></dt>
+					<dd>Лого: скрыть / показать</dd>
 				</div>
 				<div class="help-modal__row">
 					<dt><kbd>Alt</kbd> + <kbd>←</kbd> / <kbd>→</kbd></dt>
 					<dd>Лого: размер меньше / больше</dd>
 				</div>
 				<div class="help-modal__row">
-					<dt><kbd>B</kbd></dt>
-					<dd>Фон (если есть): вкл / откл</dd>
+					<dt><kbd>Alt</kbd> + <kbd>B</kbd></dt>
+					<dd>Свой фон (если есть): <br>скрыть / показать</dd>
 				</div>
 				<div class="help-modal__row">
 					<dt><kbd>Alt</kbd> + <kbd>↑</kbd> / <kbd>↓</kbd></dt>
-					<dd>Фон: яркость меньше / больше</dd>
+					<dd>Свой фон (если есть): <br>яркость больше / меньше</dd>
 				</div>
 				<div class="help-modal__row">
-					<dt><kbd>Alt</kbd> + <kbd>0</kbd></dt>
-					<dd>Сбросить размер лого и яркость фона</dd>
+					<dt><kbd>Alt</kbd> + <kbd>R</kbd></dt>
+					<dd>Сбросить настройки лого и фона <br>(а также скрыть их, если они есть)</dd>
 				</div>
 			</dl>
 		</section>
@@ -123,19 +164,19 @@
 			<dl class="help-modal__list">
 				<div class="help-modal__row">
 					<dt><kbd>W</kbd></dt>
-					<dd>Ограничивать шириной экрана: да / нет</dd>
+					<dd>Ограничивать сферы шириной экрана: да / нет</dd>
 				</div>
 				<div class="help-modal__row">
 					<dt><kbd>M</kbd></dt>
-					<dd>Вид: десктоп / мобильный</dd>
+					<dd>Мобильный вид: да / нет</dd>
 				</div>
 				<div class="help-modal__row">
 					<dt><kbd>Tab</kbd> + <kbd>Стрелки</kbd></dt>
-					<dd>Фокусировка и навигация по элементам</dd>
+					<dd>Фокусировка и навигация с использованием клавиатуры</dd>
 				</div>
 				<div class="help-modal__row">
-					<dt><kbd>R</kbd></dt>
-					<dd>Сброс к дефолтным настройкам / данным</dd>
+					<dt><kbd>Shift</kbd> + <kbd>Alt</kbd> + <kbd>R</kbd></dt>
+					<dd>Полный сброс всех настроек и данных</dd>
 				</div>
 				<div class="help-modal__row">
 					<dt><kbd class="help-modal__kbd--accent">H</kbd></dt>

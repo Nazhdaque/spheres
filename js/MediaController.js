@@ -74,7 +74,9 @@ export default class MediaController {
 	}
 
 	resetAdjustments() {
+		this.#logoVisible = false;
 		this.#logoZoom = 1;
+		this.#bgEnabled = false;
 		this.#bgBrightness = 1;
 		this.#syncDOM();
 	}

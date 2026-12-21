@@ -1,13 +1,8 @@
 export default class ScaleManager {
-	static #SELECTORS = Object.freeze({
-		targetItem: ".spheres > *, .legend li",
-	});
-
 	static #PROPS = Object.freeze({
 		value: "--value",
 		min: "--min",
 		max: "--max",
-		reverse: "--is-reverse",
 		overlap: "--overlap-ratio",
 	});
 
@@ -17,130 +12,118 @@ export default class ScaleManager {
 		maxOverlapCap: 0.85,
 	});
 
+	static #MODE_PROPORTION = Object.freeze({
+		linear: (v, min, max) => (v - min) / (max - min),
+		log: (v, min, max) =>
+			(Math.log(v) - Math.log(min)) / (Math.log(max) - Math.log(min)),
+		area: (v, min, max) =>
+			(Math.sqrt(v) - Math.sqrt(min)) / (Math.sqrt(max) - Math.sqrt(min)),
+	});
+
 	#container;
 	#spheres = [];
+	#legendItems = [];
+	#elementMap = new Map();
 	#values = [];
 	#minVal = 0;
 	#maxVal = 0;
-	#legendItems = [];
-	#elementMap = new Map();
 	#metricsCache = null;
 
-	constructor(container, legendItems) {
+	constructor(container, legendItems = []) {
 		if (!container) return;
+
 		this.#container = container;
+		this.#legendItems = Array.from(legendItems);
 		this.#spheres = this.#calculateScale();
-		this.syncLegend(legendItems);
+		this.#buildElementMap();
+	}
+
+	syncOrder(legendItems) {
+		if (!this.#container) return;
+		this.#legendItems = Array.from(legendItems);
+		this.#spheres = Array.from(this.#container.children);
+		this.#values = this.#spheres.map(
+			li =>
+				parseFloat(li.style.getPropertyValue(ScaleManager.#PROPS.value)) || 0,
+		);
+		this.#buildElementMap();
 	}
 
 	invalidateMetrics() {
 		this.#metricsCache = null;
 	}
 
-	syncLegend(legendItems) {
-		this.#legendItems = Array.from(legendItems ?? []);
-		this.#buildElementMap();
-	}
-
 	getPair(target) {
-		const item = target?.closest?.(ScaleManager.#SELECTORS.targetItem);
-		return item ? (this.#elementMap.get(item) ?? null) : null;
+		const el = target?.closest?.("li");
+		return el ? (this.#elementMap.get(el) ?? null) : null;
 	}
 
-	applyOverlap(
-		desiredOverlap,
-		{ wide = false, maxCap = ScaleManager.#DEFAULTS.maxOverlapCap } = {},
-	) {
-		if (!this.#container) return desiredOverlap;
+	applyOverlap(desiredRatio, { wide = false } = {}) {
+		if (!this.#container || !this.#spheres.length) return desiredRatio;
+
+		const { overlap } = ScaleManager.#PROPS;
+		const parsed = parseFloat(this.#container.style.getPropertyValue(overlap));
+		const current = Number.isFinite(parsed) ? parsed : 0;
+		const target = desiredRatio ?? current;
 
 		if (wide || this.#spheres.length <= 1) {
-			this.#setProp(ScaleManager.#PROPS.overlap, desiredOverlap);
-			return desiredOverlap;
+			this.#setProp(overlap, target);
+			return target;
 		}
 
-		const metrics = this.#getMetrics();
-		const { totalDiameter, restDiameter } =
-			this.#computeTargetDiameters(metrics);
-		const viewportWidth = document.documentElement.clientWidth - metrics.padX;
-
-		if (restDiameter <= 0 || viewportWidth <= 0) {
-			this.#setProp(ScaleManager.#PROPS.overlap, desiredOverlap);
-			return desiredOverlap;
-		}
-
-		const minOverlapToFit = (totalDiameter - viewportWidth) / restDiameter;
-		const clampedMin = Math.min(maxCap, minOverlapToFit);
-		const effectiveOverlap = Math.max(desiredOverlap, clampedMin);
-		const rounded = Math.round(effectiveOverlap * 1000) / 1000;
-
-		this.#setProp(ScaleManager.#PROPS.overlap, rounded);
-		return rounded;
+		const effective = Math.max(target, this.#minOverlapToFit());
+		this.#setProp(overlap, effective);
+		return effective;
 	}
 
-	#setProp(name, val) {
-		this.#container.style.setProperty(name, String(val));
+	#minOverlapToFit() {
+		const { availWidth, minSize, maxSize } = this.#readMetrics();
+		const range = maxSize - minSize;
+		const mode = this.#container.dataset.scale || "area";
+		const calcProp =
+			ScaleManager.#MODE_PROPORTION[mode] ?? ScaleManager.#MODE_PROPORTION.area;
+		const hasSpread = this.#maxVal > this.#minVal;
+
+		const diameters = this.#values.map(val => {
+			const prop = hasSpread ? calcProp(val, this.#minVal, this.#maxVal) : 0;
+			return minSize + prop * range;
+		});
+
+		const totalDiameter = diameters.reduce((sum, d) => sum + d, 0);
+		const overlapSum = diameters.slice(1).reduce((sum, d) => sum + d, 0);
+
+		if (overlapSum <= 0) return -Infinity;
+
+		const minOverlap = (totalDiameter - availWidth) / overlapSum;
+		return Math.min(ScaleManager.#DEFAULTS.maxOverlapCap, minOverlap);
 	}
 
-	#getMetrics() {
+	#readMetrics() {
 		if (this.#metricsCache) return this.#metricsCache;
 
-		const { minScreenSize, maxScreenSize } = ScaleManager.#DEFAULTS;
-		const containerStyle = getComputedStyle(this.#container);
-		const minSize =
-			parseFloat(containerStyle.getPropertyValue("--min-screen-size")) ||
-			minScreenSize;
-		const maxSize =
-			parseFloat(containerStyle.getPropertyValue("--max-screen-size")) ||
-			maxScreenSize;
-		const remPx =
+		const styles = getComputedStyle(this.#container);
+		const rootFontSize =
 			parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+
+		const minSize =
+			(parseFloat(styles.getPropertyValue("--min-screen-size")) ||
+				ScaleManager.#DEFAULTS.minScreenSize) * rootFontSize;
+		const maxSize =
+			(parseFloat(styles.getPropertyValue("--max-screen-size")) ||
+				ScaleManager.#DEFAULTS.maxScreenSize) * rootFontSize;
 
 		const bodyStyle = getComputedStyle(document.body);
 		const padX =
 			(parseFloat(bodyStyle.paddingLeft) || 0) +
 			(parseFloat(bodyStyle.paddingRight) || 0);
+		const availWidth = Math.max(0, document.documentElement.clientWidth - padX);
 
-		this.#metricsCache = {
-			minSize,
-			sizeRange: maxSize - minSize,
-			remPx,
-			padX,
-		};
+		this.#metricsCache = { availWidth, minSize, maxSize };
 		return this.#metricsCache;
 	}
 
-	#computeTargetDiameters({ minSize, sizeRange, remPx }) {
-		const scaleMode = this.#container.dataset.scale ?? "area";
-
-		const minVal = this.#minVal;
-		const maxVal = this.#maxVal;
-		const sqrtMin = Math.sqrt(minVal);
-		const sqrtRange = Math.sqrt(maxVal) - sqrtMin;
-		const logMin = Math.log(minVal);
-		const logRange = Math.log(maxVal) - logMin;
-		const linRange = maxVal - minVal;
-
-		let totalDiameter = 0;
-		let restDiameter = 0;
-
-		for (let i = 0; i < this.#values.length; i++) {
-			const val = this.#values[i];
-			let prop = 0;
-
-			if (scaleMode === "area" && sqrtRange > 0) {
-				prop = (Math.sqrt(val) - sqrtMin) / sqrtRange;
-			} else if (scaleMode === "log" && logRange > 0) {
-				prop = (Math.log(val) - logMin) / logRange;
-			} else if (scaleMode === "linear" && linRange > 0) {
-				prop = (val - minVal) / linRange;
-			}
-
-			const diameterPx = (minSize + prop * sizeRange) * remPx;
-			totalDiameter += diameterPx;
-			if (i > 0) restDiameter += diameterPx;
-		}
-
-		return { totalDiameter, restDiameter };
+	#setProp(name, value) {
+		this.#container.style.setProperty(name, String(value));
 	}
 
 	#calculateScale() {
@@ -171,14 +154,11 @@ export default class ScaleManager {
 
 	#buildElementMap() {
 		this.#elementMap.clear();
-		const isReverse =
-			this.#container.style.getPropertyValue(ScaleManager.#PROPS.reverse) ===
-			"1";
 		const len = this.#spheres.length;
 
 		for (let i = 0; i < len; i++) {
 			const sphere = this.#spheres[i];
-			const legend = this.#legendItems[isReverse ? len - 1 - i : i] ?? null;
+			const legend = this.#legendItems[i] ?? null;
 			const pair = { sphere, legend };
 
 			this.#elementMap.set(sphere, pair);

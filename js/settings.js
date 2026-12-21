@@ -2,11 +2,13 @@
  * @typedef {'start start' | 'start end' | 'end end' | 'end start'} LegendPlace
  * @typedef {'block' | 'flex'} LegendMode
  * @typedef {'area' | 'log' | 'linear'} ScaleMode
+ * @typedef {'none' | 'asc' | 'desc'} SortMode
  *
  * @typedef {Object} SpheresSettings
  * @property {string} dataUrl
  * @property {string} title
  * @property {ScaleMode} scale
+ * @property {SortMode} sort
  * @property {boolean} reverse
  * @property {boolean} layerOrder
  * @property {boolean} wide
@@ -31,6 +33,8 @@ export const LEGEND_MODES = Object.freeze(["block", "flex"]);
 
 export const SCALE_MODES = Object.freeze(["area", "log", "linear"]);
 
+export const SORT_MODES = Object.freeze(["none", "asc", "desc"]);
+
 export const SETTING_RANGES = Object.freeze({
 	overlapRatio: Object.freeze({ min: -1.5, max: 0.85, step: 0.05 }),
 	legendCols: Object.freeze({ min: 1, max: 9, step: 1 }),
@@ -41,6 +45,12 @@ export const SETTING_RANGES = Object.freeze({
 export const clampStep = (current, dir, { min, max, step }) => {
 	const next = Math.round((current + dir * step) * 100) / 100;
 	return Math.min(max, Math.max(min, next));
+};
+
+export const nextPaint = fn => {
+	requestAnimationFrame(() => {
+		requestAnimationFrame(fn);
+	});
 };
 
 export const isTypingTarget = target => {
@@ -55,6 +65,7 @@ export const settings = Object.freeze({
 	dataUrl: "data.tsv",
 	title: "",
 	scale: "area",
+	sort: "none",
 	reverse: true,
 	layerOrder: true,
 	wide: false,
