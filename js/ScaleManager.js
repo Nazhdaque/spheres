@@ -1,6 +1,7 @@
 export default class ScaleManager {
 	static #PROPS = Object.freeze({
 		value: "--value",
+		prevValue: "--prev-value",
 		min: "--min",
 		max: "--max",
 		overlap: "--overlap-ratio",
@@ -9,7 +10,7 @@ export default class ScaleManager {
 	static #DEFAULTS = Object.freeze({
 		minScreenSize: 2.33,
 		maxScreenSize: 12.52,
-		maxOverlapCap: 0.85,
+		maxOverlapCap: 0.95,
 	});
 
 	static #MODE_PROPORTION = Object.freeze({
@@ -35,6 +36,7 @@ export default class ScaleManager {
 		this.#container = container;
 		this.#legendItems = Array.from(legendItems);
 		this.#spheres = this.#calculateScale();
+		this.#syncNeighbors();
 		this.#buildElementMap();
 	}
 
@@ -46,6 +48,7 @@ export default class ScaleManager {
 			li =>
 				parseFloat(li.style.getPropertyValue(ScaleManager.#PROPS.value)) || 0,
 		);
+		this.#syncNeighbors();
 		this.#buildElementMap();
 	}
 
@@ -76,6 +79,18 @@ export default class ScaleManager {
 		return effective;
 	}
 
+	#syncNeighbors() {
+		const { prevValue } = ScaleManager.#PROPS;
+		for (let i = 0; i < this.#spheres.length; i++) {
+			const sphere = this.#spheres[i];
+			if (i === 0) {
+				sphere.style.removeProperty(prevValue);
+			} else {
+				sphere.style.setProperty(prevValue, String(this.#values[i - 1]));
+			}
+		}
+	}
+
 	#minOverlapToFit() {
 		const { availWidth, minSize, maxSize } = this.#readMetrics();
 		const range = maxSize - minSize;
@@ -89,12 +104,17 @@ export default class ScaleManager {
 			return minSize + prop * range;
 		});
 
-		const totalDiameter = diameters.reduce((sum, d) => sum + d, 0);
-		const overlapSum = diameters.slice(1).reduce((sum, d) => sum + d, 0);
+		let touchWidth = (diameters[0] + diameters[diameters.length - 1]) / 2;
+		let touchSum = 0;
+		for (let i = 1; i < diameters.length; i++) {
+			const touch = Math.sqrt(diameters[i - 1] * diameters[i]);
+			touchWidth += touch;
+			touchSum += touch;
+		}
 
-		if (overlapSum <= 0) return -Infinity;
+		if (touchSum <= 0) return -Infinity;
 
-		const minOverlap = (totalDiameter - availWidth) / overlapSum;
+		const minOverlap = (touchWidth - availWidth) / touchSum;
 		return Math.min(ScaleManager.#DEFAULTS.maxOverlapCap, minOverlap);
 	}
 

@@ -1,0 +1,167 @@
+export default class TooltipController {
+	static #SHOW_DELAY_MS = 220;
+	static #CURSOR_OFFSET_PX = 14;
+	static #EDGE_MARGIN_PX = 12;
+
+	#el;
+	#labelEl;
+	#valueEl;
+	#enabled;
+	#activeSphere = null;
+	#showTimer = null;
+	#lastPos = { x: 0, y: 0 };
+	#abortCtrl = new AbortController();
+
+	constructor(rootEl, { enabled = true } = {}) {
+		this.#enabled = Boolean(enabled);
+
+		const el = document.createElement("div");
+		el.className = "tooltip";
+		el.setAttribute("popover", "manual");
+
+		const labelEl = document.createElement("span");
+		labelEl.className = "tooltip__label";
+
+		const valueEl = document.createElement("span");
+		valueEl.className = "tooltip__value";
+
+		el.append(labelEl, valueEl);
+		document.body.appendChild(el);
+
+		this.#el = el;
+		this.#labelEl = labelEl;
+		this.#valueEl = valueEl;
+
+		this.#bindEvents(rootEl);
+	}
+
+	get enabled() {
+		return this.#enabled;
+	}
+
+	setEnabled(flag) {
+		this.#enabled = Boolean(flag);
+		if (!this.#enabled) {
+			this.hide();
+		} else if (this.#activeSphere) {
+			this.#scheduleShow();
+		}
+		return this.#enabled;
+	}
+
+	toggle() {
+		return this.setEnabled(!this.#enabled);
+	}
+
+	hide() {
+		clearTimeout(this.#showTimer);
+		this.#showTimer = null;
+		if (this.#el?.matches(":popover-open")) {
+			this.#el.hidePopover();
+		}
+	}
+
+	destroy() {
+		this.hide();
+		this.#abortCtrl.abort();
+		this.#el?.remove();
+		this.#el = null;
+		this.#labelEl = null;
+		this.#valueEl = null;
+		this.#activeSphere = null;
+	}
+
+	#bindEvents(rootEl) {
+		const { signal } = this.#abortCtrl;
+
+		rootEl.addEventListener(
+			"pointerover",
+			e => {
+				if (e.pointerType !== "mouse") return;
+				const sphere = e.target.closest?.(".spheres > li");
+				if (!sphere || sphere === this.#activeSphere) return;
+
+				this.#activeSphere = sphere;
+				this.#lastPos = { x: e.clientX, y: e.clientY };
+				this.#syncContent(sphere);
+				if (this.#enabled) this.#scheduleShow();
+			},
+			{ signal },
+		);
+
+		rootEl.addEventListener(
+			"pointermove",
+			e => {
+				if (e.pointerType !== "mouse" || !this.#activeSphere) return;
+				this.#lastPos = { x: e.clientX, y: e.clientY };
+
+				if (this.#el.matches(":popover-open")) {
+					this.#positionAt(e.clientX, e.clientY);
+				} else if (this.#enabled) {
+					this.#scheduleShow();
+				}
+			},
+			{ passive: true, signal },
+		);
+
+		rootEl.addEventListener(
+			"pointerout",
+			e => {
+				if (!this.#activeSphere) return;
+				const nextSphere = e.relatedTarget?.closest?.(".spheres > li");
+				if (nextSphere === this.#activeSphere) return;
+
+				this.#activeSphere = null;
+				this.hide();
+			},
+			{ signal },
+		);
+
+		window.addEventListener("pointerdown", () => this.hide(), {
+			passive: true,
+			signal,
+		});
+	}
+
+	#syncContent(sphere) {
+		const label = sphere.dataset.tooltipLabel ?? "";
+		const value = sphere.dataset.tooltipValue ?? "";
+		const color = sphere.style.getPropertyValue("--c-main");
+
+		this.#el.style.setProperty("--c-main", color);
+		this.#labelEl.textContent = label;
+		this.#labelEl.hidden = !label;
+		this.#valueEl.textContent = value;
+	}
+
+	#scheduleShow() {
+		clearTimeout(this.#showTimer);
+		this.#showTimer = setTimeout(() => {
+			if (!this.#enabled || !this.#activeSphere) return;
+			if (!this.#el.matches(":popover-open")) {
+				this.#el.showPopover();
+			}
+			this.#positionAt(this.#lastPos.x, this.#lastPos.y);
+		}, TooltipController.#SHOW_DELAY_MS);
+	}
+
+	#positionAt(clientX, clientY) {
+		const offset = TooltipController.#CURSOR_OFFSET_PX;
+		const margin = TooltipController.#EDGE_MARGIN_PX;
+		const vw = document.documentElement.clientWidth;
+		const vh = document.documentElement.clientHeight;
+		const rect = this.#el.getBoundingClientRect();
+
+		let x = clientX + offset;
+		let y = clientY + offset;
+
+		if (x + rect.width + margin > vw) {
+			x = Math.max(margin, clientX - rect.width - offset);
+		}
+		if (y + rect.height + margin > vh) {
+			y = Math.max(margin, clientY - rect.height - offset);
+		}
+
+		this.#el.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
+	}
+}

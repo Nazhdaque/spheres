@@ -70,14 +70,30 @@ body[data-wide] .spheres {
 		(log(var(--value)) - log(var(--min))) / (log(var(--max)) - log(var(--min)))
 	);
 	--current-proportion: var(--area-proportion);
+
+	--prev-val: var(--prev-value, var(--value));
+	--prev-area-proportion: calc(
+		(sqrt(var(--prev-val)) - sqrt(var(--min))) /
+			(sqrt(var(--max)) - sqrt(var(--min)))
+	);
+	--prev-linear-proportion: calc(
+		(var(--prev-val) - var(--min)) / (var(--max) - var(--min))
+	);
+	--prev-log-proportion: calc(
+		(log(var(--prev-val)) - log(var(--min))) /
+			(log(var(--max)) - log(var(--min)))
+	);
+	--prev-proportion: var(--prev-area-proportion);
 }
 
 .spheres[data-scale="log"] > * {
 	--current-proportion: var(--log-proportion);
+	--prev-proportion: var(--prev-log-proportion);
 }
 
 .spheres[data-scale="linear"] > * {
 	--current-proportion: var(--linear-proportion);
+	--prev-proportion: var(--prev-linear-proportion);
 }
 
 /* ==========================================================================
@@ -103,6 +119,11 @@ body[data-wide] .spheres {
 	--size: calc(
 		var(--min-screen-size) + (var(--current-proportion) * var(--size-range))
 	);
+	--prev-size: calc(
+		var(--min-screen-size) + (var(--prev-proportion) * var(--size-range))
+	);
+	--touch-dist: sqrt(var(--prev-size) * var(--size));
+	--avg-size: calc((var(--prev-size) + var(--size)) / 2);
 
 	--shadow-fade-out: clamp(0, calc((var(--light-y-val) - 0.25) * 2.5), 1);
 
@@ -139,7 +160,10 @@ body[data-wide] .spheres {
 	);
 	margin-inline-start: var(
 		--offset,
-		calc(var(--size) * -1rem * var(--overlap-ratio, 0.22))
+		calc(
+			(var(--touch-dist) * (1 - var(--overlap-ratio, 0.22)) - var(--avg-size)) *
+				1rem
+		)
 	);
 	width: calc(var(--size) * 1rem);
 	aspect-ratio: 1;
@@ -203,8 +227,7 @@ body[data-wide] .spheres {
 	transition:
 		width 0.4s cubic-bezier(0.25, 1, 0.5, 1),
 		margin-inline-start 0.4s cubic-bezier(0.25, 1, 0.5, 1),
-		transform 0.4s cubic-bezier(0.25, 1, 0.5, 1),
-		text-shadow 0.4s cubic-bezier(0.25, 1, 0.5, 1);
+		transform 0.4s cubic-bezier(0.25, 1, 0.5, 1);
 
 	text-shadow: var(--text-shadow-x) var(--text-shadow-y) var(--text-shadow-blur)
 		oklch(0 0 0 / 0.6);
@@ -226,7 +249,7 @@ body[data-mobile] .spheres > * {
 }
 
 /* ==========================================================================
-   5. ПСЕВДОЭЛЕМЕНТЫ: ОБЛАСТЬ КЛИКА (::before) И ПАДАЮЩАЯ ТЕНЬ (::after)
+   5. ПСЕВДОЭЛЕМЕНТЫ: ОБЛАСТЬ КЛИКА (::before) И ПАДАЮЩАЯ 3D-ТЕНЬ (::after)
    ========================================================================== */
 .spheres > *::before {
 	content: "";
@@ -243,68 +266,76 @@ body[data-mobile] .spheres > * {
 .spheres > *::after {
 	content: "";
 	position: absolute;
-	bottom: 0;
-	left: 10%;
-	width: 80%;
-	height: calc(
-		var(--size) * 0.15rem * calc(0.5 + (1 - var(--light-z-val)) * 0.8)
-	);
+	bottom: calc(var(--size) * -0.45rem);
+	left: 5%;
+	width: 90%;
+	height: calc(var(--size) * 0.9rem);
 	pointer-events: none;
-	transform-origin: top center;
+	transform-origin: center center;
 	will-change: transform, opacity;
-	opacity: var(--shadow-fade-out);
 
-	--shadow-y: calc(var(--size) * (var(--shadow-shift-y) * 0.05rem));
+	/* Вектор от источника света на плоскости пола */
+	--ray-x: calc((0.5 - var(--light-x-val)) * 2.6);
+	--ray-z: calc((0.58 - var(--light-z-val)) * 1.8);
+	--ray-len: hypot(var(--ray-x), var(--ray-z));
+	--lean-angle: atan2(var(--ray-x), 1.3);
+
+	/* Чем ниже свет к горизонту (меньше light-y-val), тем длиннее шлейф */
+	--elevation-stretch: clamp(0.75, calc(1.7 - var(--light-y-val) * 0.95), 1.9);
+	--shadow-stretch: calc(
+		(0.88 + var(--ray-len) * 0.45) * var(--elevation-stretch)
+	);
+	--shadow-width: clamp(0.85, calc(1.05 + abs(var(--ray-x)) * 0.2), 1.5);
+
+	--c-shadow-deep: oklch(from var(--c-main) 0.1 calc(c * 0.3) h);
+
+	opacity: clamp(0.22, calc(var(--shadow-fade-out) * 0.92), 0.94);
 	--blur-amt: calc(
-		var(--size) * calc(0.015rem + abs(var(--shadow-shift-x)) * 0.04rem) *
+		var(--size) * (0.052rem + var(--ray-len) * 0.03rem) *
 			var(--shadow-blur-mult)
 	);
 	filter: blur(var(--blur-amt));
 
-	--skew-angle: calc(var(--shadow-shift-x) * 35deg * var(--shadow-fade-out));
+	/* Сдвиг центра тени от точки опоры в сторону от света */
+	--shift-x: calc(
+		var(--ray-x) * var(--size) * 0.22rem * var(--elevation-stretch)
+	);
+	--shift-y: calc(
+		var(--ray-z) * var(--size) * 0.04rem * var(--elevation-stretch)
+	);
+	--z-depth: calc(var(--size) * -0.35rem);
+	--core-anchor-x: clamp(28%, calc(50% - var(--ray-x) * 8%), 72%);
 
-	transform: translate3d(0, var(--shadow-y), -1px) skewX(var(--skew-angle))
-		scale(
-			calc(0.9 + (1 - var(--light-z-val)) * 0.3),
-			calc(
-				(0.4 + var(--light-y-val) * 0.8) * (1 + (1 - var(--light-z-val)) * 1.2)
-			)
-		);
+	transform: translate3d(var(--shift-x), var(--shift-y), var(--z-depth))
+		perspective(calc(var(--size) * 2.8rem)) rotateX(65deg)
+		skewX(var(--lean-angle)) scale(var(--shadow-width), var(--shadow-stretch));
+
 	background:
+		/* Плотное ядро строго под точкой опоры шара */
 		radial-gradient(
-			ellipse at center,
-			oklch(
-					from var(--c-floor-shadow-core) l c h /
-						calc(var(--core-darkness) * 0.85)
-				)
+			ellipse 44% 42% at var(--core-anchor-x) 46%,
+			oklch(from var(--c-shadow-deep) l c h / calc(var(--core-darkness) * 0.88))
 				0%,
-			oklch(
-					from var(--c-floor-shadow-core) l c h /
-						calc(var(--core-darkness) * 0.4)
-				)
-				20%,
-			oklch(from var(--c-floor-shadow-core) l c h / 0) 60%
+			oklch(from var(--c-shadow-deep) l c h / calc(var(--core-darkness) * 0.42))
+				42%,
+			oklch(from var(--c-shadow-deep) l c h / 0) 76%
 		),
+		/* Мягкий направленный шлейф */
 		radial-gradient(
-			ellipse at center,
-			oklch(
-					from var(--c-floor-shadow-core) l c h /
-						calc(var(--core-darkness) * 0.3)
-				)
-				0%,
-			oklch(
-					from var(--c-floor-shadow-core) l c h /
-						calc(var(--core-darkness) * 0.1)
-				)
-				50%,
-			oklch(from var(--c-floor-shadow-core) l c h / 0) 100%
-		);
+				ellipse 50% 50% at 50% 50%,
+				oklch(
+						from var(--c-shadow-deep) l c h / calc(var(--core-darkness) * 0.38)
+					)
+					0%,
+				oklch(
+						from var(--c-shadow-deep) l c h / calc(var(--core-darkness) * 0.13)
+					)
+					58%,
+				oklch(from var(--c-shadow-deep) l c h / 0) 100%
+			);
 	border-radius: 50%;
 	z-index: -1;
-	transition:
-		transform 0.4s cubic-bezier(0.25, 1, 0.5, 1),
-		height 0.4s cubic-bezier(0.25, 1, 0.5, 1),
-		opacity 0.4s ease;
+	transition: opacity 0.4s ease;
 }
 
 /* ==========================================================================
@@ -313,7 +344,7 @@ body[data-mobile] .spheres > * {
 .spheres > *:hover,
 .spheres > *.legend-active,
 .spheres > *.is-pinned {
-	--core-darkness: 0.18;
+	--core-darkness: 0.22;
 	transform: translate3d(0, var(--jump-height), 0)
 		scale(var(--scale-factor), var(--scale-factor));
 }
@@ -332,24 +363,20 @@ body[data-mobile] .spheres > * {
 .spheres > *:hover::after,
 .spheres > *.legend-active::after,
 .spheres > *.is-pinned::after {
-	opacity: calc(0.6 * var(--shadow-fade-out));
+	opacity: calc(0.55 * var(--shadow-fade-out));
+	transition:
+		transform 0.4s cubic-bezier(0.25, 1, 0.5, 1),
+		opacity 0.4s ease;
 	transform: translate3d(
-			0,
-			calc((var(--shadow-y) - var(--jump-height)) / var(--scale-factor)),
-			-1px
+			calc(var(--shift-x) * 1.35 / var(--scale-factor)),
+			calc((var(--shift-y) * 1.35 - var(--jump-height)) / var(--scale-factor)),
+			calc(var(--z-depth) / var(--scale-factor))
 		)
-		skewX(var(--skew-angle))
+		perspective(calc(var(--size) * 2.8rem)) rotateX(65deg)
+		skewX(var(--lean-angle))
 		scale(
-			calc(
-				calc(1 / var(--scale-factor)) *
-					calc(
-						0.9 + abs(var(--shadow-shift-x)) * 0.8 + (1 - var(--light-z-val)) *
-							0.3
-					)
-			),
-			calc(
-				calc(1 / var(--scale-factor)) * calc(1 + (1 - var(--light-z-val)) * 1.5)
-			)
+			calc(var(--shadow-width) * 1.15 / var(--scale-factor)),
+			calc(var(--shadow-stretch) * 1.15 / var(--scale-factor))
 		);
 }
 

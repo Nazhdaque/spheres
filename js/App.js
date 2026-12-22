@@ -9,6 +9,7 @@ import Lumen from "./Lumen.js";
 import DropZone from "./DropZone.js";
 import MediaController from "./MediaController.js";
 import TitleEditor from "./TitleEditor.js";
+import TooltipController from "./TooltipController.js";
 import HelpModal from "./HelpModal.js";
 import ShortcutController from "./ShortcutController.js";
 import { SpheresNavigation, LegendNavigation } from "./FocusNavigator.js";
@@ -42,6 +43,7 @@ class App {
 	#media = null;
 	#dropZone = null;
 	#helpModal = null;
+	#tooltip = null;
 	#titleEditor = new TitleEditor();
 
 	#dom = { legend: null, legendList: null, spheres: null };
@@ -80,6 +82,11 @@ class App {
 		this.#helpModal?.destroy();
 		this.#helpModal = new HelpModal();
 
+		this.#tooltip?.destroy();
+		this.#tooltip = new TooltipController(this.#rootEl, {
+			enabled: this.#baseSettings.tooltips,
+		});
+
 		this.#dropZone?.destroy();
 		this.#dropZone = new DropZone(window, {
 			onData: raw => this.#handleIncomingRaw(raw),
@@ -105,16 +112,19 @@ class App {
 		this.#dropZone?.destroy();
 		this.#media?.destroy();
 		this.#helpModal?.destroy();
+		this.#tooltip?.destroy();
 
 		this.#dropZone = null;
 		this.#media = null;
 		this.#helpModal = null;
+		this.#tooltip = null;
 		this.#rootEl.replaceChildren();
 		document.title = this.#defaultTitle;
 	}
 
 	#teardownView() {
 		this.#titleEditor.cancel();
+		this.#tooltip?.hide();
 		this.#view.lumen?.destroy();
 		this.#view.spheresNav?.destroy();
 		this.#view.legendNav?.destroy();
@@ -172,6 +182,7 @@ class App {
 		this.#state = {
 			...this.#baseSettings,
 			...parsed.meta,
+			tooltips: this.#tooltip?.enabled ?? this.#baseSettings.tooltips,
 			mobile: Boolean(explicitMobile ?? this.#mobileQuery.matches),
 		};
 
@@ -226,6 +237,7 @@ class App {
 					this.#refreshLayout({ resetScroll: true });
 				},
 				onToggleLegend: () => this.#toggleLegend(),
+				onToggleTooltips: enabled => this.#tooltip?.setEnabled(enabled),
 				onEditTitle: () => this.#startTitleEdit(),
 				onLegendLayoutChange: () => this.#refreshLayout(),
 				onClearPins: () => this.#clearAllPins(),
@@ -525,6 +537,7 @@ class App {
 	async #resetAll() {
 		this.#teardownView();
 		this.#media?.reset();
+		this.#tooltip?.setEnabled(this.#baseSettings.tooltips);
 		if (location.hash) {
 			history.replaceState(null, "", location.pathname + location.search);
 		}

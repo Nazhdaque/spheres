@@ -230,7 +230,7 @@
 	background-color: oklch(from var(--pink-500) l c h / 0.18);
 }
 
-/* |||||||||| |||||||||| md (Bootstrap lg/md) */
+/* |||||||||| |||||||||| md */
 @media (width <= 992px) {
 	.help-modal {
 		--cols: 2;
@@ -245,7 +245,7 @@
 	}
 }
 
-/* |||||||||| |||||||||| sm (Bootstrap sm) */
+/* |||||||||| |||||||||| sm */
 @media (width <= 576px) {
 	.help-modal {
 		--cols: 1;

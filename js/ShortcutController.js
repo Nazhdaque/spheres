@@ -32,6 +32,7 @@ export default class ShortcutController {
 		onToggleWide,
 		onToggleMobile,
 		onToggleLegend,
+		onToggleTooltips,
 		onEditTitle,
 		onLegendLayoutChange,
 		onClearPins,
@@ -54,6 +55,7 @@ export default class ShortcutController {
 			onToggleWide,
 			onToggleMobile,
 			onToggleLegend,
+			onToggleTooltips,
 			onEditTitle,
 			onLegendLayoutChange,
 			onClearPins,
@@ -300,6 +302,10 @@ export default class ShortcutController {
 				this.#settings.scale = next;
 				this.#spheresEl.dataset.scale = next;
 				this.#callbacks.onOverlapChange?.(this.#settings.overlapRatio);
+			},
+			KeyT: () => {
+				const enabled = this.#toggleFlag("tooltips");
+				this.#callbacks.onToggleTooltips?.(enabled);
 			},
 			KeyW: () => {
 				const wide = this.#toggleFlag("wide");

@@ -140,9 +140,8 @@ export default class DomRenderer {
 			sphereLi.style.setProperty("--c-main", colorString);
 
 			const renderedText = this.renderSphereContent(sphereLi, item, isCompact);
-			if (item.rawText && item.rawText !== renderedText) {
-				sphereLi.title = item.rawText;
-			}
+			sphereLi.dataset.tooltipLabel = item.legend ?? "";
+			sphereLi.dataset.tooltipValue = item.rawText || renderedText;
 			spheresList.appendChild(sphereLi);
 		}
 

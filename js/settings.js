@@ -14,6 +14,7 @@
  * @property {boolean} wide
  * @property {boolean | null} mobile
  * @property {boolean} compact
+ * @property {boolean} tooltips
  * @property {number} overlapRatio
  * @property {number | null} legendWidth
  * @property {number | null} legendCols
@@ -71,6 +72,7 @@ export const settings = Object.freeze({
 	wide: false,
 	mobile: null,
 	compact: true,
+	tooltips: true,
 	overlapRatio: 0.2,
 	legendWidth: null,
 	legendCols: null,
