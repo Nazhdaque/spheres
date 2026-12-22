@@ -126,6 +126,7 @@ body[data-wide] .spheres {
 	--avg-size: calc((var(--prev-size) + var(--size)) / 2);
 
 	--shadow-fade-out: clamp(0, calc((var(--light-y-val) - 0.25) * 2.5), 1);
+	--ao-opacity: 0.56;
 
 	--c-light-calculated: color-mix(
 		in oklch,
@@ -178,31 +179,44 @@ body[data-wide] .spheres {
 	font-size: clamp(0.42rem, calc(var(--size) * var(--font-scale)), 6rem);
 
 	background:
+		/* Контактное затемнение в точке опоры (Contact AO) */
 		radial-gradient(
-			circle at var(--light-x) var(--light-y),
-			oklch(1 0 0 / calc(0.55 + var(--light-z-val) * 0.15)) 0%,
-			oklch(1 0 0 / calc(0.4 + var(--light-z-val) * 0.2))
-				calc(
-					0.2% + var(--light-z-val) * var(--light-z-val) * var(--light-z-val) *
-						16%
-				),
-			oklch(1 0 0 / calc(0.18 + var(--light-z-val) * 0.12))
-				calc(
-					0.8% + var(--light-z-val) * var(--light-z-val) * var(--light-z-val) *
-						32%
-				),
-			oklch(1 0 0 / calc(0.04 + var(--light-z-val) * 0.05))
-				calc(1.5% + var(--light-z-val) * var(--light-z-val) * 52%),
-			oklch(1 0 0 / 0) calc(4% + var(--light-z-val) * 72%)
+			ellipse 54% 16% at 50% 100%,
+			oklch(from var(--c-main) 0.12 calc(c * 0.7) h / var(--ao-opacity)) 0%,
+			oklch(
+					from var(--c-main) 0.16 calc(c * 0.6) h /
+						calc(var(--ao-opacity) * 0.36)
+				)
+				50%,
+			oklch(from var(--c-main) 0.16 calc(c * 0.6) h / 0) 100%
 		),
+		/* Спекулярный блик */
 		radial-gradient(
-			circle at var(--light-x) var(--light-y),
-			var(--c-light-calculated) 0%,
-			var(--c-main) var(--g-point-1),
-			var(--c-dark-calculated) var(--g-point-2),
-			oklch(from var(--c-dark-calculated) calc(l * 0.85) c h) var(--g-point-3),
-			var(--c-reflex-calculated) 100%
-		);
+				circle at var(--light-x) var(--light-y),
+				oklch(1 0 0 / calc(0.55 + var(--light-z-val) * 0.15)) 0%,
+				oklch(1 0 0 / calc(0.4 + var(--light-z-val) * 0.2))
+					calc(
+						0.2% + var(--light-z-val) * var(--light-z-val) *
+							var(--light-z-val) * 16%
+					),
+				oklch(1 0 0 / calc(0.18 + var(--light-z-val) * 0.12))
+					calc(
+						0.8% + var(--light-z-val) * var(--light-z-val) *
+							var(--light-z-val) * 32%
+					),
+				oklch(1 0 0 / calc(0.04 + var(--light-z-val) * 0.05))
+					calc(1.5% + var(--light-z-val) * var(--light-z-val) * 52%),
+				oklch(1 0 0 / 0) calc(4% + var(--light-z-val) * 72%)
+			),
+		/* Основной объём и рефлекс */
+		radial-gradient(
+				circle at var(--light-x) var(--light-y),
+				var(--c-light-calculated) 0%,
+				var(--c-main) var(--g-point-1),
+				var(--c-dark-calculated) var(--g-point-2),
+				oklch(from var(--c-dark-calculated) calc(l * 0.85) c h) var(--g-point-3),
+				var(--c-reflex-calculated) 100%
+			);
 	box-shadow:
 		calc(var(--size) * (var(--shadow-shift-x) * 0.4rem))
 			calc(var(--size) * (var(--shadow-shift-y) * 0.04rem))
@@ -345,6 +359,7 @@ body[data-mobile] .spheres > * {
 .spheres > *.legend-active,
 .spheres > *.is-pinned {
 	--core-darkness: 0.22;
+	--ao-opacity: 0;
 	transform: translate3d(0, var(--jump-height), 0)
 		scale(var(--scale-factor), var(--scale-factor));
 }
