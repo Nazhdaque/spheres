@@ -98,33 +98,6 @@ export default class Lumen {
 			},
 			{ passive: true, signal },
 		);
-
-		const legend = document.querySelector(".legend");
-		legend?.addEventListener(
-			"pointermove",
-			e => {
-				const rect = legend.getBoundingClientRect();
-				const zoom = parseFloat(legend.style.getPropertyValue("--zoom")) || 1;
-				legend.style.setProperty(
-					"--sheen-x",
-					`${((e.clientX - rect.left) / zoom).toFixed(1)}px`,
-				);
-				legend.style.setProperty(
-					"--sheen-y",
-					`${((e.clientY - rect.top) / zoom).toFixed(1)}px`,
-				);
-				legend.style.setProperty("--sheen-opacity", "1");
-			},
-			{ passive: true, signal },
-		);
-
-		legend?.addEventListener(
-			"pointerleave",
-			() => {
-				legend.style.setProperty("--sheen-opacity", "0");
-			},
-			{ passive: true, signal },
-		);
 	}
 
 	#updateTarget(clientX, clientY) {
@@ -189,6 +162,25 @@ export default class Lumen {
 		}
 	}
 
+	#updateGlassSheen(lampX, lampY) {
+		const surfaces = document.querySelectorAll(
+			".legend:not([hidden]), .help-modal[open], .tooltip:popover-open",
+		);
+		for (const el of surfaces) {
+			const rect = el.getBoundingClientRect();
+			if (!rect.width) continue;
+			const zoom = parseFloat(el.style.getPropertyValue("--zoom")) || 1;
+			el.style.setProperty(
+				"--sheen-x",
+				`${((lampX - rect.left) / zoom).toFixed(1)}px`,
+			);
+			el.style.setProperty(
+				"--sheen-y",
+				`${((lampY - rect.top) / zoom).toFixed(1)}px`,
+			);
+		}
+	}
+
 	#apply({ x, y, z }) {
 		if (!this.#container) return;
 
@@ -200,6 +192,7 @@ export default class Lumen {
 		this.#container.style.setProperty("--light-pos-x", x.toFixed(4));
 		this.#container.style.setProperty("--light-pos-y", y.toFixed(4));
 		this.#container.style.setProperty("--light-pos-z", z.toFixed(4));
+		this.#updateGlassSheen(lampX, lampY);
 
 		const spheres = Array.from(this.#container.children);
 		let floorY = 0;
@@ -219,7 +212,6 @@ export default class Lumen {
 			);
 		}
 
-		// Синхронный горизонт: выше y = 0.78 лампа переходит за плоскость шаров
 		const backAmount = Math.max(0, (y - 0.78) / 0.21);
 
 		const localLights = new Map();
@@ -242,7 +234,6 @@ export default class Lumen {
 			);
 			const floorLy = this.#clamp(0.5 + floorDeltaY * 1.05, 0.26, 1.32);
 
-			// Сохраняем мощность софтбокса в углах, чтобы блик не тускнел
 			const localDist = Math.hypot(lx - 0.5, ly - 0.5);
 			const lz = this.#clamp(1 - localDist * 0.55, 0.45, 0.96);
 

@@ -1,14 +1,17 @@
 /* ==========================================================================
-   1. ГЛАВНЫЙ КОНТЕЙНЕР ЛЕГЕНДЫ
+   1. ГЛАВНЫЙ КОНТЕЙНЕР ЛЕГЕНДЫ (ОПТИЧЕСКОЕ СТЕКЛО + ЖИВАЯ ФАСКА)
    ========================================================================== */
 .legend {
 	--lh: 1.25;
 	--size: 1em;
 	--rad: var(--surface-rad);
 	--row-gap: 0.5em;
-	--sheen-x: 20%;
-	--sheen-y: 0%;
-	--sheen-opacity: 0;
+	--sheen-x: -20rem;
+	--sheen-y: -20rem;
+	--edge-angle: calc(
+		135deg + (0.5 - var(--light-pos-x, 0.28)) * 90deg +
+			(var(--light-pos-y, 0.72) - 0.5) * 45deg
+	);
 
 	position: fixed;
 	inset: var(--edge-inset);
@@ -19,13 +22,8 @@
 	padding: 1.33em;
 	max-width: calc(var(--width, 100) * 1vw);
 	aspect-ratio: auto;
+	border: none;
 	border-radius: var(--rad);
-
-	/* Направленная фаска торца стекла (свет падает сверху-слева) */
-	border: 1px solid oklch(1 0 0 / 0.08);
-	border-top-color: oklch(1 0 0 / 0.28);
-	border-left-color: oklch(1 0 0 / 0.2);
-	border-bottom-color: oklch(0 0 0 / 0.32);
 
 	font-size: 0.85em;
 	line-height: var(--lh);
@@ -33,22 +31,50 @@
 
 	background:
 		radial-gradient(
-			18rem circle at var(--sheen-x) var(--sheen-y),
-			oklch(1 0 0 / calc(0.11 * var(--sheen-opacity))),
-			transparent 70%
+			7rem circle at var(--sheen-x) var(--sheen-y),
+			var(--glass-sheen-spark) 0%,
+			color-mix(in oklch, var(--glass-sheen-spark) 35%, transparent) 38%,
+			transparent 100%
+		),
+		radial-gradient(
+			20rem circle at var(--sheen-x) var(--sheen-y),
+			var(--glass-sheen-soft) 0%,
+			transparent 78%
 		),
 		linear-gradient(
-			145deg,
-			oklch(1 0 0 / 0.08) 0%,
-			oklch(1 0 0 / 0.01) 48%,
-			oklch(0 0 0 / 0.14) 100%
+			var(--edge-angle),
+			oklch(1 0 0 / 0.06) 0%,
+			transparent 52%,
+			oklch(0 0 0 / 0.08) 100%
 		),
-		var(--surface-bg);
-	backdrop-filter: blur(22px) saturate(1.35);
-	box-shadow:
-		0 24px 48px -12px oklch(0 0 0 / 0.52),
-		0 2px 8px -1px oklch(0 0 0 / 0.28),
-		inset 0 1px 0 oklch(1 0 0 / 0.22);
+		var(--glass-bg);
+	backdrop-filter: blur(22px) saturate(1.25);
+	box-shadow: var(--glass-shadow);
+}
+
+.legend::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	padding: 1px;
+	border-radius: inherit;
+	pointer-events: none;
+	background:
+		radial-gradient(
+			13rem circle at var(--sheen-x) var(--sheen-y),
+			var(--glass-edge-hi) 0%,
+			transparent 78%
+		),
+		linear-gradient(
+			var(--edge-angle),
+			var(--glass-edge-hi) 0%,
+			var(--glass-edge-mid) 46%,
+			var(--glass-edge-lo) 100%
+		);
+	mask:
+		linear-gradient(#000 0 0) content-box,
+		linear-gradient(#000 0 0);
+	mask-composite: exclude;
 }
 
 .legend[hidden] {
@@ -56,27 +82,13 @@
 }
 
 body[data-theme="light"] .legend {
-	border: 1px solid oklch(1 0 0 / 0.55);
-	border-bottom-color: oklch(0.24 0.04 278 / 0.08);
-	border-right-color: oklch(0.24 0.04 278 / 0.06);
-	background:
-		radial-gradient(
-			18rem circle at var(--sheen-x) var(--sheen-y),
-			oklch(1 0 0 / calc(0.45 * var(--sheen-opacity))),
-			transparent 70%
-		),
-		var(--surface-bg);
-	backdrop-filter: blur(14px) saturate(1.1);
-	box-shadow:
-		-8px -8px 20px oklch(1 0 0 / 0.88),
-		10px 12px 26px oklch(0.24 0.04 278 / 0.16),
-		inset 0 1px 1px oklch(1 0 0 / 0.95),
-		inset -1px -1px 2px oklch(0.24 0.04 278 / 0.06);
+	font-weight: 220;
+	backdrop-filter: blur(22px) saturate(1.25);
 }
 
 body[data-theme="light"] .legend li.is-pinned {
-	color: oklch(from var(--c-main) calc(l * 0.65) c h);
-	font-weight: 400;
+	color: oklch(from var(--c-main) calc(l * 0.56) calc(c * 1.05) h);
+	font-weight: 450;
 }
 
 body[data-mobile] .legend {
@@ -90,7 +102,7 @@ body[data-mobile] .legend {
 }
 
 /* ==========================================================================
-   2. ЗАГОЛОВОК И РАЗДЕЛИТЕЛЬ
+   2. ЗАГОЛОВОК И ГРАВИРОВАННЫЙ РАЗДЕЛИТЕЛЬ
    ========================================================================== */
 .legend h1 {
 	position: relative;
@@ -110,14 +122,19 @@ body[data-mobile] .legend {
 	outline: none;
 }
 
-.legend h1:after {
+.legend h1::after {
 	content: "";
 	position: absolute;
 	left: 0;
 	right: 0;
 	bottom: -1em;
-	width: 100%;
-	border-bottom: var(--surface-divider);
+	height: 1px;
+	background: linear-gradient(
+		90deg,
+		var(--glass-edge-hi) 0%,
+		var(--glass-edge-mid) 58%,
+		transparent 100%
+	);
 }
 
 /* ==========================================================================
@@ -130,10 +147,6 @@ body[data-mobile] .legend {
 	columns: var(--col, 1);
 	column-gap: 2em;
 	pointer-events: none;
-}
-
-body[data-mobile] .legend ul {
-	gap: var(--row-gap) 1.25em;
 }
 
 body[data-mobile] .legend ul {
@@ -164,6 +177,7 @@ body[data-mobile] .legend ul {
 
 .legend li.is-pinned {
 	color: var(--c-main);
+	font-weight: 300;
 }
 
 /* ==========================================================================
@@ -185,7 +199,7 @@ body[data-mobile] .legend ul {
 .legend li:hover::before,
 .legend li.sphere-active::before,
 .legend li.is-pinned::before,
-.legend li:focus-visible:before {
+.legend li:focus-visible::before {
 	outline: 2px solid var(--c-main);
 	outline-offset: 3px;
 }
@@ -195,7 +209,9 @@ body[data-mobile] .legend ul {
 }
 
 .legend:focus-visible {
-	outline: var(--focus-ring-width) solid var(--indigo-500);
-	outline-offset: var(--focus-ring-offset);
-	border-radius: calc(var(--rad) + var(--focus-ring-offset));
+	outline: none;
+	box-shadow:
+		var(--glass-shadow),
+		0 0 0 var(--focus-ring-offset) var(--ring-gap-color),
+		0 0 0 calc(var(--focus-ring-offset) + var(--focus-ring-width)) var(--accent);
 }

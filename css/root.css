@@ -1,8 +1,5 @@
 :root {
-	--indigo-500: oklch(0.612 0.221 278.5);
-	--violet-500: oklch(0.6471 0.2592 310.66);
-	--pink-500: oklch(0.6557 0.2524 353.64);
-
+	/* --- 1. Сцена и студийная циклорама (Тёмная студия) --- */
 	--bg-color: #13141a;
 	--bg-vignette-edge: oklch(0.085 0.016 278 / 0.98);
 	--dimmed-glow-center: oklch(0.245 0.026 272);
@@ -10,29 +7,64 @@
 	--bg-floor-glow: oklch(0.275 0.024 268 / 0.42);
 	--calculated-radius: 78%;
 
-	/* Тёмная студия: шлифованное стекло с направленной световой фаской */
-	--surface-bg: oklch(0.32 0.018 272 / 0.16);
-	--surface-border: 1px solid oklch(1 0 0 / 0.14);
-	--surface-divider: 0.11em dotted oklch(1 0 0 / 0.26);
+	/* --- 2. Единое оптическое стекло (Шлифованный дымчатый обсидиан) --- */
+	--glass-bg: oklch(0.16 0.018 274 / 0.54);
+	--glass-bg-elevated: oklch(0.14 0.018 274 / 0.8);
+	--glass-edge-hi: oklch(1 0 0 / 0.34);
+	--glass-edge-mid: oklch(1 0 0 / 0.12);
+	--glass-edge-lo: oklch(0 0 0 / 0.42);
+	--glass-sheen-soft: oklch(1 0 0 / 0.055);
+	--glass-sheen-spark: oklch(1 0 0 / 0.09);
+	--glass-shadow:
+		0 24px 48px -12px oklch(0 0 0 / 0.62), 0 2px 8px -1px oklch(0 0 0 / 0.34);
+
+	--surface-divider: 0.11em dotted oklch(1 0 0 / 0.22);
 	--surface-rad: 2em;
 	--edge-inset: 2rem;
 
-	--text-main: oklch(0.93 0.01 270 / 0.92);
-	--focus-ring-width: 3px;
-	--focus-ring-offset: 5px;
+	/* --- 3. Типографика и системные акценты (Стеклянный монохром) --- */
+	--text-main: oklch(0.93 0.008 270 / 0.94);
+	--text-muted: oklch(0.93 0.008 270 / 0.62);
+	--accent: oklch(1 0 0 / 0.65);
+	--ring-gap-color: oklch(0.14 0.018 274 / 0.68);
+	--toast-tone: oklch(0.6 0.075 280);
+	--selection-bg: oklch(1 0 0 / 0.18);
+	--scrollbar-thumb: oklch(1 0 0 / 0.22);
+	--scrollbar-thumb-hover: oklch(1 0 0 / 0.42);
+
+	--focus-ring-width: 3.5px;
+	--focus-ring-offset: 5.5px;
 }
 
 body[data-theme="light"] {
+	/* --- 1. Сцена и студийная циклорама (Светлая студия) --- */
 	--bg-color: #dce0ec;
 	--bg-vignette-edge: oklch(0.81 0.034 278 / 0.96);
 	--dimmed-glow-center: oklch(0.975 0.014 82);
 	--dimmed-glow-edge: oklch(0.89 0.024 278);
 	--bg-floor-glow: oklch(0.99 0.008 82 / 0.55);
 
-	/* Светлая студия: тактильный неоморфизм в тон студийного стола */
-	--surface-bg: oklch(0.925 0.016 276 / 0.84);
-	--surface-border: 1px solid oklch(1 0 0 / 0.65);
-	--surface-divider: 0.11em dotted oklch(0.25 0.04 278 / 0.32);
+	/* --- 2. Единое оптическое стекло (Прозрачный студийный акрил) --- */
+	--glass-bg: oklch(1 0 0 / 0.18);
+	--glass-bg-elevated: oklch(0.96 0.012 276 / 0.64);
+	--glass-edge-hi: oklch(1 0 0 / 0.95);
+	--glass-edge-mid: oklch(0.35 0.03 276 / 0.16);
+	--glass-edge-lo: oklch(0.24 0.04 278 / 0.22);
+	--glass-sheen-soft: oklch(1 0 0 / 0.22);
+	--glass-sheen-spark: oklch(1 0 0 / 0.36);
+	--glass-shadow:
+		0 20px 44px -12px oklch(0.22 0.04 278 / 0.15),
+		0 2px 8px -1px oklch(0.22 0.04 278 / 0.06);
 
-	--text-main: oklch(0.2 0.035 278 / 0.94);
+	--surface-divider: 0.11em dotted oklch(0.25 0.04 278 / 0.26);
+
+	/* --- 3. Типографика и системные акценты (Стеклянный графит) --- */
+	--text-main: oklch(0.2 0.032 278 / 0.94);
+	--text-muted: oklch(0.24 0.032 278 / 0.62);
+	--accent: oklch(0.25 0.04 278 / 0.48);
+	--ring-gap-color: oklch(0.95 0.012 276 / 0.72);
+	--toast-tone: oklch(0.75 0.085 82);
+	--selection-bg: oklch(0.25 0.04 278 / 0.16);
+	--scrollbar-thumb: oklch(0.25 0.04 278 / 0.22);
+	--scrollbar-thumb-hover: oklch(0.25 0.04 278 / 0.42);
 }

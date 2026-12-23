@@ -42,6 +42,11 @@ class App {
 	});
 
 	static #PALETTE_TOASTS = Object.freeze({
+		studio: {
+			label: "Палитра",
+			value: "Студийная",
+			color: "oklch(0.68 0.09 278)",
+		},
 		author: {
 			label: "Палитра",
 			value: "Авторская",
@@ -67,14 +72,14 @@ class App {
 
 	static #THEME_TOASTS = Object.freeze({
 		dark: {
-			label: "Тема",
+			label: "",
 			value: "Тёмная студия",
-			color: "oklch(0.61 0.22 278)",
+			color: "oklch(0.6 0.08 282)",
 		},
 		light: {
-			label: "Тема",
+			label: "",
 			value: "Светлая студия",
-			color: "oklch(0.88 0.06 85)",
+			color: "oklch(0.76 0.09 82)",
 		},
 	});
 
@@ -469,7 +474,15 @@ class App {
 			const colorString = `oklch(${l} ${c} ${h})`;
 
 			item.sphere?.style.setProperty("--c-main", colorString);
-			item.legendEl?.style.setProperty("--c-main", colorString);
+			if (item.legendEl) {
+				item.legendEl.style.setProperty("--c-main", colorString);
+			}
+		}
+
+		if (this.#dom.legendList) {
+			this.#dom.legendList.style.display = "none";
+			void this.#dom.legendList.offsetHeight;
+			this.#dom.legendList.style.display = "";
 		}
 
 		this.#dom.spheres?.dispatchEvent(new Event("scroll"));

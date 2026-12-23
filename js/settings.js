@@ -81,7 +81,7 @@ export const settings = Object.freeze({
 	scale: "area",
 	sort: "none",
 	light: "studio",
-	palette: "author",
+	palette: "studio",
 	reverse: true,
 	layerOrder: true,
 	wide: false,

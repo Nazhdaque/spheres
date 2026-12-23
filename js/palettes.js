@@ -4,7 +4,23 @@
  */
 
 export const PALETTES = Object.freeze({
-	// 1. Авторская студийная палитра (сбалансированная по OKLCH)
+	// 1. Студийная матовая керамика (сбалансированная по OKLCH для обеих тем)
+	studio: Object.freeze([
+		"#6B6CA8", // dusk-indigo
+		"#557BB0", // fjord-blue
+		"#4B8B9E", // glacier-teal
+		"#4D9689", // deep-sage
+		"#659B73", // eucalyptus
+		"#8A9A5B", // olive-moss
+		"#B69652", // warm-ochre
+		"#C98258", // terracotta
+		"#C66D6B", // dusty-coral
+		"#B76784", // muted-rose
+		"#9B689B", // plum-velvet
+		"#826AA8", // soft-lavender
+	]),
+
+	// 2. Авторская контрастная палитра
 	author: Object.freeze([
 		"#5A38B2", // indigo-500
 		"#275DC7", // blue-500
@@ -20,7 +36,7 @@ export const PALETTES = Object.freeze({
 		"#9539A2", // purple-500
 	]),
 
-	// 2. Канонический Tailwind CSS (полная хроматическая шкала 500)
+	// 3. Канонический Tailwind CSS (полная хроматическая шкала 500)
 	tailwind: Object.freeze([
 		"#ef4444", // red
 		"#f97316", // orange
@@ -41,7 +57,7 @@ export const PALETTES = Object.freeze({
 		"#f43f5e", // rose
 	]),
 
-	// 3. Каноническая пастель (Catppuccin Mocha + мягкие пудровые тона)
+	// 4. Каноническая пастель (Catppuccin Mocha + мягкие пудровые тона)
 	pastel: Object.freeze([
 		"#f5e0dc", // rosewater
 		"#f2cdcd", // flamingo
@@ -61,7 +77,7 @@ export const PALETTES = Object.freeze({
 		"#99f6e4", // soft-mint
 	]),
 
-	// 4. Научный стандарт Okabe–Ito (Colorblind-Safe)
+	// 5. Научный стандарт Okabe–Ito (Colorblind-Safe)
 	"okabe-ito": Object.freeze([
 		"#e69f00", // orange
 		"#56b4e9", // sky blue
@@ -73,7 +89,7 @@ export const PALETTES = Object.freeze({
 		"#4f46e5", // deep indigo
 	]),
 
-	// 5. Скандинавская журнальная палитра (Nord Frost & Aurora)
+	// 6. Скандинавская журнальная палитра (Nord Frost & Aurora)
 	nord: Object.freeze([
 		"#88c0d0", // frost cyan
 		"#81a1c1", // frost blue
@@ -95,6 +111,6 @@ export const PALETTES = Object.freeze({
 export const PALETTE_NAMES = Object.freeze(Object.keys(PALETTES));
 
 export const getPaletteColor = (paletteName, index) => {
-	const list = PALETTES[paletteName] ?? PALETTES.author;
+	const list = PALETTES[paletteName] ?? PALETTES.studio;
 	return list[index % list.length];
 };

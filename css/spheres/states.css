@@ -39,6 +39,7 @@
 .spheres > *.legend-active,
 .spheres > *.is-pinned {
 	--ao-opacity: 0;
+	--active-scale: var(--scale-factor);
 	transform: translate3d(0, var(--jump-height), 0)
 		scale(var(--scale-factor), var(--scale-factor));
 }
@@ -56,11 +57,11 @@
 .spheres:focus-visible > * {
 	--ring-w: calc(1.5px + var(--size) * 0.015rem);
 	--ring-off: calc(2px + var(--size) * 0.025rem);
-	--ring-gap-color: oklch(from var(--c-main) 0.14 0.04 h);
+	--ring-color: oklch(from var(--c-main) l c h / 0.85);
 
 	box-shadow:
 		0 0 0 var(--ring-off) var(--ring-gap-color),
-		0 0 0 calc(var(--ring-off) + var(--ring-w)) var(--c-main);
+		0 0 0 calc(var(--ring-off) + var(--ring-w)) var(--ring-color);
 }
 
 .spheres:focus-visible > *:is(:hover, .legend-active, .is-pinned) {

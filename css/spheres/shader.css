@@ -42,7 +42,7 @@ body[data-theme="light"] .spheres > * {
 	--ao-base-opacity: 0.42;
 	--bounce-size-factor: clamp(0, calc((var(--size) - 2.4) * 0.028), 0.16);
 	--c-dark-calculated: oklch(
-		from var(--c-main) calc(l * 0.42) calc(c * 1.02) h
+		from var(--c-main) calc(l * 0.48) calc(c * 1.02) h
 	);
 }
 
@@ -56,22 +56,20 @@ body[data-theme="light"] .spheres > * {
 	--light-x: calc(var(--light-x-val) * 100%);
 	--light-y: calc((1 - var(--light-y-val)) * 100%);
 
-	/* Деформация блика (эффект Френеля): сплющивание в серп при приближении к краю */
 	--dx-abs: abs(calc(var(--light-x-val) - 0.5));
 	--dy-abs: abs(calc(var(--light-y-val) - 0.5));
 	--edge-x: clamp(0, calc(var(--dx-abs) * 1.65), 0.85);
 	--edge-y: clamp(0, calc(var(--dy-abs) * 1.65), 0.85);
 
 	--spec-rx: calc(
-		(44% + var(--light-z-val) * 26%) *
-			(1 - var(--edge-x) * 0.58 + var(--edge-y) * 0.24)
+		(34% + var(--light-z-val) * 16%) *
+			(1 - var(--edge-x) * 0.55 + var(--edge-y) * 0.22)
 	);
 	--spec-ry: calc(
-		(44% + var(--light-z-val) * 26%) *
-			(1 - var(--edge-y) * 0.64 + var(--edge-x) * 0.22)
+		(34% + var(--light-z-val) * 16%) *
+			(1 - var(--edge-y) * 0.6 + var(--edge-x) * 0.2)
 	);
 
-	/* Контровой свет смещается к верхней дуге при уходе лампы за спину */
 	--rim-x: calc(100% - var(--light-x));
 	--rim-y: calc(
 		(100% - var(--light-y)) * (1 - var(--light-back-val)) + 106% *
@@ -89,15 +87,20 @@ body[data-theme="light"] .spheres > * {
 	--avg-size: calc((var(--prev-size) + var(--size)) / 2);
 
 	--scale-factor: calc(var(--max-screen-size) / var(--size));
+	--active-scale: 1;
 	--jump-height: -2.5rem;
 	--font-scale: min(
 		var(--font-scale-max),
 		calc(var(--font-scale-base) / max(1, var(--label-len, 4)))
 	);
 
-	--text-shadow-x: calc((0.5 - var(--light-x-val)) * var(--size) * 0.05rem);
-	--text-shadow-y: calc((var(--light-y-val) - 0.5) * var(--size) * 0.05rem);
-	--text-shadow-blur: calc(var(--size) * 0.015rem * (1.4 - var(--light-z-val)));
+	--text-shadow-x: calc((0.5 - var(--light-x-val)) * var(--size) * 0.02rem);
+	--text-shadow-y: calc((var(--light-y-val) - 0.5) * var(--size) * 0.02rem);
+	--text-shadow-blur: calc(
+		(var(--size) * 0.006rem * (1.3 - var(--light-z-val))) / var(--active-scale)
+	);
+	--text-contact-y: calc(0.8px / var(--active-scale));
+	--text-contact-blur: calc(1px / var(--active-scale));
 
 	/* --- 4.3. Динамика контакта (Contact AO), отсвета (Bounce) и контрового канта --- */
 	--specular-opacity: 1;
@@ -227,30 +230,30 @@ body[data-theme="light"] .spheres > * {
 					)
 					100%
 			),
-		/* Слой 4: Френелевский спекулярный блик (сжимается в серп у кромки шара) */
+		/* Слой 4: Френелевский спекулярный блик (сатиновый, без выжигания текста) */
 		radial-gradient(
 				ellipse var(--spec-rx) var(--spec-ry) at var(--light-x) var(--light-y),
 				oklch(
 						1 0 0 /
 							calc(
-								(0.58 + var(--light-z-val) * 0.14) * var(--effective-specular)
+								(0.44 + var(--light-z-val) * 0.1) * var(--effective-specular)
 							)
 					)
 					0%,
 				oklch(
 						1 0 0 /
 							calc(
-								(0.2 + var(--light-z-val) * 0.08) * var(--effective-specular)
+								(0.15 + var(--light-z-val) * 0.06) * var(--effective-specular)
 							)
 					)
-					24%,
+					26%,
 				oklch(
 						1 0 0 /
 							calc(
-								(0.05 + var(--light-z-val) * 0.03) * var(--effective-specular)
+								(0.04 + var(--light-z-val) * 0.02) * var(--effective-specular)
 							)
 					)
-					54%,
+					56%,
 				oklch(1 0 0 / 0) 100%
 			),
 		/* Слой 5: Цветовой поток пресета света */
@@ -287,16 +290,16 @@ body[data-theme="light"] .spheres > * {
 	transform-origin: bottom center;
 	cursor: pointer;
 	transform: translate3d(0, 0, 0) scale(1, 1);
-	transform-style: preserve-3d;
-	will-change: transform;
 
 	transition:
 		width 0.4s cubic-bezier(0.25, 1, 0.5, 1),
 		margin-inline-start 0.4s cubic-bezier(0.25, 1, 0.5, 1),
 		transform 0.4s cubic-bezier(0.25, 1, 0.5, 1);
 
-	text-shadow: var(--text-shadow-x) var(--text-shadow-y) var(--text-shadow-blur)
-		oklch(0 0 0 / 0.6);
+	text-shadow:
+		0 var(--text-contact-y) var(--text-contact-blur) oklch(0 0 0 / 0.58),
+		var(--text-shadow-x) var(--text-shadow-y) var(--text-shadow-blur)
+			oklch(0 0 0 / 0.42);
 }
 
 .spheres[data-no-transition] > * {
