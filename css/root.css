@@ -3,28 +3,36 @@
 	--violet-500: oklch(0.6471 0.2592 310.66);
 	--pink-500: oklch(0.6557 0.2524 353.64);
 
-	--bg-color: #1e1f26;
-	--glow-color: var(--violet-500);
-	--glow-intensity: 0.66;
-	--dimmed-glow-center: color-mix(
-		in oklch,
-		var(--glow-color),
-		#000 calc(100% - (var(--glow-intensity) * 75%))
-	);
-	--dimmed-glow-edge: color-mix(
-		in oklch,
-		var(--glow-color),
-		#000 calc(100% - (var(--glow-intensity) * 24%))
-	);
-	--calculated-radius: calc(40% + (var(--glow-intensity) * 40%));
+	--bg-color: #13141a;
+	--bg-vignette-edge: oklch(0.085 0.016 278 / 0.98);
+	--dimmed-glow-center: oklch(0.245 0.026 272);
+	--dimmed-glow-edge: oklch(0.155 0.02 276);
+	--bg-floor-glow: oklch(0.275 0.024 268 / 0.42);
+	--calculated-radius: 78%;
 
-	--surface-bg: color-mix(in oklch, var(--indigo-500) 15%, transparent);
-	--surface-border: 1px solid oklch(from var(--indigo-500) l c h / 0.35);
-	--surface-divider: 0.11em dotted white;
+	/* Тёмная студия: шлифованное стекло с направленной световой фаской */
+	--surface-bg: oklch(0.32 0.018 272 / 0.16);
+	--surface-border: 1px solid oklch(1 0 0 / 0.14);
+	--surface-divider: 0.11em dotted oklch(1 0 0 / 0.26);
 	--surface-rad: 2em;
 	--edge-inset: 2rem;
 
-	--text-main: oklch(from white l c h / 0.85);
+	--text-main: oklch(0.93 0.01 270 / 0.92);
 	--focus-ring-width: 3px;
 	--focus-ring-offset: 5px;
+}
+
+body[data-theme="light"] {
+	--bg-color: #dce0ec;
+	--bg-vignette-edge: oklch(0.81 0.034 278 / 0.96);
+	--dimmed-glow-center: oklch(0.975 0.014 82);
+	--dimmed-glow-edge: oklch(0.89 0.024 278);
+	--bg-floor-glow: oklch(0.99 0.008 82 / 0.55);
+
+	/* Светлая студия: тактильный неоморфизм в тон студийного стола */
+	--surface-bg: oklch(0.925 0.016 276 / 0.84);
+	--surface-border: 1px solid oklch(1 0 0 / 0.65);
+	--surface-divider: 0.11em dotted oklch(0.25 0.04 278 / 0.32);
+
+	--text-main: oklch(0.2 0.035 278 / 0.94);
 }

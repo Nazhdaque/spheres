@@ -1,5 +1,6 @@
 export default class TooltipController {
 	static #SHOW_DELAY_MS = 220;
+	static #TOAST_DURATION_MS = 2200;
 	static #CURSOR_OFFSET_PX = 14;
 	static #EDGE_MARGIN_PX = 12;
 
@@ -9,6 +10,8 @@ export default class TooltipController {
 	#enabled;
 	#activeSphere = null;
 	#showTimer = null;
+	#toastTimer = null;
+	#isToast = false;
 	#lastPos = { x: 0, y: 0 };
 	#abortCtrl = new AbortController();
 
@@ -41,9 +44,9 @@ export default class TooltipController {
 
 	setEnabled(flag) {
 		this.#enabled = Boolean(flag);
-		if (!this.#enabled) {
+		if (!this.#enabled && !this.#isToast) {
 			this.hide();
-		} else if (this.#activeSphere) {
+		} else if (this.#enabled && this.#activeSphere) {
 			this.#scheduleShow();
 		}
 		return this.#enabled;
@@ -53,9 +56,39 @@ export default class TooltipController {
 		return this.setEnabled(!this.#enabled);
 	}
 
+	showToast(label, value, color) {
+		if (!this.#el) return;
+
+		clearTimeout(this.#showTimer);
+		clearTimeout(this.#toastTimer);
+		this.#showTimer = null;
+
+		this.#isToast = true;
+		this.#el.setAttribute("data-toast", "");
+		this.#el.style.transform = "";
+		this.#el.style.setProperty("--c-main", color);
+
+		this.#labelEl.textContent = label;
+		this.#labelEl.hidden = !label;
+		this.#valueEl.textContent = value;
+
+		if (!this.#el.matches(":popover-open")) {
+			this.#el.showPopover();
+		}
+
+		this.#toastTimer = setTimeout(() => {
+			this.hide();
+		}, TooltipController.#TOAST_DURATION_MS);
+	}
+
 	hide() {
 		clearTimeout(this.#showTimer);
+		clearTimeout(this.#toastTimer);
 		this.#showTimer = null;
+		this.#toastTimer = null;
+		this.#isToast = false;
+		this.#el?.removeAttribute("data-toast");
+
 		if (this.#el?.matches(":popover-open")) {
 			this.#el.hidePopover();
 		}
@@ -83,7 +116,6 @@ export default class TooltipController {
 
 				this.#activeSphere = sphere;
 				this.#lastPos = { x: e.clientX, y: e.clientY };
-				this.#syncContent(sphere);
 				if (this.#enabled) this.#scheduleShow();
 			},
 			{ signal },
@@ -95,7 +127,7 @@ export default class TooltipController {
 				if (e.pointerType !== "mouse" || !this.#activeSphere) return;
 				this.#lastPos = { x: e.clientX, y: e.clientY };
 
-				if (this.#el.matches(":popover-open")) {
+				if (!this.#isToast && this.#el.matches(":popover-open")) {
 					this.#positionAt(e.clientX, e.clientY);
 				} else if (this.#enabled) {
 					this.#scheduleShow();
@@ -112,15 +144,18 @@ export default class TooltipController {
 				if (nextSphere === this.#activeSphere) return;
 
 				this.#activeSphere = null;
-				this.hide();
+				if (!this.#isToast) this.hide();
 			},
 			{ signal },
 		);
 
-		window.addEventListener("pointerdown", () => this.hide(), {
-			passive: true,
-			signal,
-		});
+		window.addEventListener(
+			"pointerdown",
+			() => {
+				if (!this.#isToast) this.hide();
+			},
+			{ passive: true, signal },
+		);
 	}
 
 	#syncContent(sphere) {
@@ -128,6 +163,8 @@ export default class TooltipController {
 		const value = sphere.dataset.tooltipValue ?? "";
 		const color = sphere.style.getPropertyValue("--c-main");
 
+		this.#isToast = false;
+		this.#el.removeAttribute("data-toast");
 		this.#el.style.setProperty("--c-main", color);
 		this.#labelEl.textContent = label;
 		this.#labelEl.hidden = !label;
@@ -138,6 +175,10 @@ export default class TooltipController {
 		clearTimeout(this.#showTimer);
 		this.#showTimer = setTimeout(() => {
 			if (!this.#enabled || !this.#activeSphere) return;
+			clearTimeout(this.#toastTimer);
+			this.#toastTimer = null;
+			this.#syncContent(this.#activeSphere);
+
 			if (!this.#el.matches(":popover-open")) {
 				this.#el.showPopover();
 			}

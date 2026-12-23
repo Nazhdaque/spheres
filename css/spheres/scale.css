@@ -1,0 +1,42 @@
+/* ==========================================================================
+   3. ВЫЧИСЛЕНИЕ ПРОПОРЦИЙ И ШКАЛЫ (ПЛОЩАДЬ / ЛОГАРИФМИЧЕСКАЯ / ЛИНЕЙНАЯ)
+   ========================================================================== */
+.spheres > * {
+	/* --- 3.1. Пропорция текущей сферы --- */
+	--area-proportion: calc(
+		(sqrt(var(--value)) - sqrt(var(--min))) /
+			(sqrt(var(--max)) - sqrt(var(--min)))
+	);
+	--linear-proportion: calc(
+		(var(--value) - var(--min)) / (var(--max) - var(--min))
+	);
+	--log-proportion: calc(
+		(log(var(--value)) - log(var(--min))) / (log(var(--max)) - log(var(--min)))
+	);
+	--current-proportion: var(--area-proportion);
+
+	/* --- 3.2. Пропорция соседней сферы слева (для геометрического касания) --- */
+	--prev-val: var(--prev-value, var(--value));
+	--prev-area-proportion: calc(
+		(sqrt(var(--prev-val)) - sqrt(var(--min))) /
+			(sqrt(var(--max)) - sqrt(var(--min)))
+	);
+	--prev-linear-proportion: calc(
+		(var(--prev-val) - var(--min)) / (var(--max) - var(--min))
+	);
+	--prev-log-proportion: calc(
+		(log(var(--prev-val)) - log(var(--min))) /
+			(log(var(--max)) - log(var(--min)))
+	);
+	--prev-proportion: var(--prev-area-proportion);
+}
+
+.spheres[data-scale="log"] > * {
+	--current-proportion: var(--log-proportion);
+	--prev-proportion: var(--prev-log-proportion);
+}
+
+.spheres[data-scale="linear"] > * {
+	--current-proportion: var(--linear-proportion);
+	--prev-proportion: var(--prev-linear-proportion);
+}

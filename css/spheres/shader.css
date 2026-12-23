@@ -1,0 +1,315 @@
+/* ==========================================================================
+   4. ГЕОМЕТРИЯ, ОСВЕЩЕНИЕ И ЦВЕТОВАЯ МОДЕЛЬ СФЕРЫ
+   ========================================================================== */
+.spheres {
+	--light-hue: 260;
+	--light-chroma: 0;
+	--light-overlay-alpha: 0;
+	--light-rim-alpha: 0.32;
+	--light-specular-boost: 1;
+	--rim-base-alpha: 0.36;
+}
+
+.spheres[data-light="warm"] {
+	--light-hue: 72;
+	--light-chroma: 0.24;
+	--light-overlay-alpha: 0.1;
+	--light-rim-alpha: 0.34;
+	--light-specular-boost: 1.04;
+	--rim-base-alpha: 0.36;
+}
+
+.spheres[data-light="cool"] {
+	--light-hue: 225;
+	--light-chroma: 0.24;
+	--light-overlay-alpha: 0.1;
+	--light-rim-alpha: 0.34;
+	--light-specular-boost: 1.04;
+	--rim-base-alpha: 0.36;
+}
+
+.spheres[data-light="sunset"] {
+	--light-hue: 350;
+	--light-chroma: 0.26;
+	--light-overlay-alpha: 0.11;
+	--light-rim-alpha: 0.38;
+	--light-specular-boost: 1.06;
+	--rim-base-alpha: 0.38;
+}
+
+body[data-theme="light"] .spheres > * {
+	color: oklch(from white l c h / 0.94);
+	--ao-base-opacity: 0.42;
+	--bounce-size-factor: clamp(0, calc((var(--size) - 2.4) * 0.028), 0.16);
+	--c-dark-calculated: oklch(
+		from var(--c-main) calc(l * 0.42) calc(c * 1.02) h
+	);
+}
+
+.spheres > * {
+	/* --- 4.1. Координаты рисующего и контрового источников света --- */
+	--light-x-val: var(--light-pos-x, 0.28);
+	--light-y-val: var(--light-pos-y, 0.72);
+	--light-z-val: var(--light-pos-z, 0.65);
+	--light-back-val: var(--light-back, 0);
+
+	--light-x: calc(var(--light-x-val) * 100%);
+	--light-y: calc((1 - var(--light-y-val)) * 100%);
+
+	/* Деформация блика (эффект Френеля): сплющивание в серп при приближении к краю */
+	--dx-abs: abs(calc(var(--light-x-val) - 0.5));
+	--dy-abs: abs(calc(var(--light-y-val) - 0.5));
+	--edge-x: clamp(0, calc(var(--dx-abs) * 1.65), 0.85);
+	--edge-y: clamp(0, calc(var(--dy-abs) * 1.65), 0.85);
+
+	--spec-rx: calc(
+		(44% + var(--light-z-val) * 26%) *
+			(1 - var(--edge-x) * 0.58 + var(--edge-y) * 0.24)
+	);
+	--spec-ry: calc(
+		(44% + var(--light-z-val) * 26%) *
+			(1 - var(--edge-y) * 0.64 + var(--edge-x) * 0.22)
+	);
+
+	/* Контровой свет смещается к верхней дуге при уходе лампы за спину */
+	--rim-x: calc(100% - var(--light-x));
+	--rim-y: calc(
+		(100% - var(--light-y)) * (1 - var(--light-back-val)) + 106% *
+			var(--light-back-val)
+	);
+
+	/* --- 4.2. Размеры, парное касание и типографика внутри сферы --- */
+	--size: calc(
+		var(--min-screen-size) + (var(--current-proportion) * var(--size-range))
+	);
+	--prev-size: calc(
+		var(--min-screen-size) + (var(--prev-proportion) * var(--size-range))
+	);
+	--touch-dist: sqrt(var(--prev-size) * var(--size));
+	--avg-size: calc((var(--prev-size) + var(--size)) / 2);
+
+	--scale-factor: calc(var(--max-screen-size) / var(--size));
+	--jump-height: -2.5rem;
+	--font-scale: min(
+		var(--font-scale-max),
+		calc(var(--font-scale-base) / max(1, var(--label-len, 4)))
+	);
+
+	--text-shadow-x: calc((0.5 - var(--light-x-val)) * var(--size) * 0.05rem);
+	--text-shadow-y: calc((var(--light-y-val) - 0.5) * var(--size) * 0.05rem);
+	--text-shadow-blur: calc(var(--size) * 0.015rem * (1.4 - var(--light-z-val)));
+
+	/* --- 4.3. Динамика контакта (Contact AO), отсвета (Bounce) и контрового канта --- */
+	--specular-opacity: 1;
+	--effective-specular: min(
+		1,
+		calc(var(--specular-opacity) * var(--light-specular-boost))
+	);
+
+	--ao-base-opacity: 0.58;
+	--ao-bottom-fade: clamp(0.15, calc((var(--light-y-val) - 0.14) * 2.2), 1);
+	--ao-opacity: calc(var(--ao-base-opacity) * var(--ao-bottom-fade));
+	--ao-x: calc(50% + (0.5 - var(--light-x-val)) * 18%);
+
+	--bounce-x: calc(50% + (var(--light-x-val) - 0.5) * 32%);
+	--bounce-size-factor: clamp(0, calc((var(--size) - 2.8) * 0.017), 0.095);
+	--floor-bounce-opacity: calc(
+		var(--bounce-size-factor) * clamp(0.25, var(--light-y-val), 1) *
+			(0.2 + 0.8 * var(--specular-opacity))
+	);
+
+	--rim-opacity: min(
+		0.82,
+		calc(
+			var(--rim-base-alpha) * (0.35 + 0.65 * var(--specular-opacity)) +
+				var(--light-back-val) * 0.36
+		)
+	);
+
+	/* --- 4.4. Цветовая модель в пространстве OKLCH --- */
+	--c-dark-calculated: oklch(
+		from var(--c-main) calc(l * 0.28) calc(c * 1.02) h
+	);
+	--c-lit-surface: color-mix(
+		in oklch,
+		var(--c-dark-calculated),
+		var(--c-main) calc(22% + 78% * var(--effective-specular))
+	);
+	--c-light-calculated: color-mix(
+		in oklch,
+		var(--c-lit-surface),
+		oklch(0.99 0.01 20) calc(56% * var(--effective-specular))
+	);
+	--c-reflex-calculated: oklch(
+		from var(--c-main) calc(l * (0.36 + 0.22 * var(--specular-opacity)))
+			calc(c * 0.85) h
+	);
+	--c-rim-calculated: color-mix(
+		in oklch,
+		oklch(from var(--c-main) calc(min(0.94, l * 1.42)) calc(c * 0.85) h),
+		oklch(0.94 var(--light-chroma) var(--light-hue)) 58%
+	);
+
+	--g-point-1: calc(14% + var(--light-z-val) * 5%);
+	--g-point-2: calc(50% + var(--light-z-val) * 6%);
+	--g-point-3: calc(84% + var(--light-z-val) * 4%);
+
+	/* --- 4.5. Раскладка, слои и многослойный шейдер сферы --- */
+	position: relative;
+	z-index: calc(
+		(1 - var(--layer-order, 0)) * sibling-index() + var(--layer-order, 0) *
+			(sibling-count() - sibling-index() + 1)
+	);
+	margin-inline-start: var(
+		--offset,
+		calc(
+			(var(--touch-dist) * (1 - var(--overlap-ratio, 0.22)) - var(--avg-size)) *
+				1rem
+		)
+	);
+	width: calc(var(--size) * 1rem);
+	aspect-ratio: 1;
+	border-radius: 50%;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	text-align: center;
+	line-height: 1.05;
+	padding-inline: calc(var(--size) * 0.06rem);
+	font-size: clamp(0.42rem, calc(var(--size) * var(--font-scale)), 6rem);
+
+	background:
+		/* Слой 1: Плавное контактное затемнение нижней опорной дуги (Contact AO) */
+		radial-gradient(
+			ellipse 82% 24% at var(--ao-x) 100%,
+			oklch(from var(--c-main) 0.09 calc(c * 0.65) h / var(--ao-opacity)) 0%,
+			oklch(
+					from var(--c-main) 0.12 calc(c * 0.6) h /
+						calc(var(--ao-opacity) * 0.58)
+				)
+				24%,
+			oklch(
+					from var(--c-main) 0.16 calc(c * 0.55) h /
+						calc(var(--ao-opacity) * 0.22)
+				)
+				56%,
+			oklch(from var(--c-main) 0.16 calc(c * 0.55) h / 0) 100%
+		),
+		/* Слой 2: Деликатный отсвет от студийного пола на нижние скулы (Floor Bounce) */
+		radial-gradient(
+				ellipse 84% 18% at var(--bounce-x) 87%,
+				oklch(
+						from var(--c-main) calc(min(0.84, l * 1.24)) calc(c * 0.82) h /
+							var(--floor-bounce-opacity)
+					)
+					0%,
+				oklch(
+						from var(--c-main) calc(min(0.78, l * 1.15)) calc(c * 0.72) h /
+							calc(var(--floor-bounce-opacity) * 0.32)
+					)
+					50%,
+				oklch(from var(--c-main) calc(min(0.78, l * 1.15)) calc(c * 0.72) h / 0)
+					100%
+			),
+		/* Слой 3: Тонкий контровой кант (Rim Light) на теневой кромке */
+		radial-gradient(
+				circle at var(--rim-x) var(--rim-y),
+				oklch(from var(--c-rim-calculated) l c h / 0) 0%,
+				oklch(from var(--c-rim-calculated) l c h / 0) 85%,
+				oklch(
+						from var(--c-rim-calculated) l c h / calc(var(--rim-opacity) * 0.45)
+					)
+					92.5%,
+				oklch(from var(--c-rim-calculated) l c h / var(--rim-opacity)) 97%,
+				oklch(
+						from var(--c-rim-calculated) l c h / calc(var(--rim-opacity) * 0.35)
+					)
+					100%
+			),
+		/* Слой 4: Френелевский спекулярный блик (сжимается в серп у кромки шара) */
+		radial-gradient(
+				ellipse var(--spec-rx) var(--spec-ry) at var(--light-x) var(--light-y),
+				oklch(
+						1 0 0 /
+							calc(
+								(0.58 + var(--light-z-val) * 0.14) * var(--effective-specular)
+							)
+					)
+					0%,
+				oklch(
+						1 0 0 /
+							calc(
+								(0.2 + var(--light-z-val) * 0.08) * var(--effective-specular)
+							)
+					)
+					24%,
+				oklch(
+						1 0 0 /
+							calc(
+								(0.05 + var(--light-z-val) * 0.03) * var(--effective-specular)
+							)
+					)
+					54%,
+				oklch(1 0 0 / 0) 100%
+			),
+		/* Слой 5: Цветовой поток пресета света */
+		radial-gradient(
+				circle at var(--light-x) var(--light-y),
+				oklch(0.75 var(--light-chroma) var(--light-hue) / 0) 0%,
+				oklch(
+						0.68 var(--light-chroma) var(--light-hue) /
+							calc(var(--light-overlay-alpha) * var(--effective-specular))
+					)
+					32%,
+				oklch(
+						0.58 var(--light-chroma) var(--light-hue) /
+							calc(var(--light-overlay-alpha) * 0.85)
+					)
+					68%,
+				oklch(
+						0.72 var(--light-chroma) var(--light-hue) /
+							calc(var(--light-rim-alpha) * var(--specular-opacity))
+					)
+					100%
+			),
+		/* Слой 6: Глубокий базовый объём сферы и краевой рефлекс */
+		radial-gradient(
+				circle at var(--light-x) var(--light-y),
+				var(--c-light-calculated) 0%,
+				var(--c-lit-surface) var(--g-point-1),
+				var(--c-dark-calculated) var(--g-point-2),
+				oklch(from var(--c-dark-calculated) calc(l * 0.82) c h) var(--g-point-3),
+				var(--c-reflex-calculated) 100%
+			);
+
+	/* --- 4.6. 3D-контекст и переходы --- */
+	transform-origin: bottom center;
+	cursor: pointer;
+	transform: translate3d(0, 0, 0) scale(1, 1);
+	transform-style: preserve-3d;
+	will-change: transform;
+
+	transition:
+		width 0.4s cubic-bezier(0.25, 1, 0.5, 1),
+		margin-inline-start 0.4s cubic-bezier(0.25, 1, 0.5, 1),
+		transform 0.4s cubic-bezier(0.25, 1, 0.5, 1);
+
+	text-shadow: var(--text-shadow-x) var(--text-shadow-y) var(--text-shadow-blur)
+		oklch(0 0 0 / 0.6);
+}
+
+.spheres[data-no-transition] > * {
+	transition: none;
+}
+
+.sphere__unit {
+	display: block;
+	font-size: 0.62em;
+	font-weight: 400;
+	opacity: 0.9;
+}
+
+body[data-mobile] .spheres > * {
+	--jump-height: -1.5rem;
+}

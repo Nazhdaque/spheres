@@ -1,5 +1,5 @@
 /* ==========================================================================
-   ТУЛТИП СФЕРЫ
+   ТУЛТИП СФЕРЫ И СТАТУС-УВЕДОМЛЕНИЯ (TOAST)
    ========================================================================== */
 .tooltip {
 	--size: 0.72em;
@@ -33,6 +33,11 @@
 		opacity 0.16s ease,
 		overlay 0.16s allow-discrete,
 		display 0.16s allow-discrete;
+}
+
+.tooltip[data-toast] {
+	inset: auto var(--edge-inset, 1.5rem) var(--edge-inset, 1.5rem) auto;
+	transform: none;
 }
 
 .tooltip:popover-open {
@@ -71,4 +76,20 @@
 	flex-shrink: 0;
 	font-weight: 400;
 	color: white;
+}
+
+body[data-theme="light"] .tooltip {
+	--tint: oklch(from var(--c-main) 0.94 calc(c * 0.25) h / 0.88);
+
+	border-color: oklch(from var(--c-main) calc(l * 0.75) c h / 0.55);
+	background-color: color-mix(in oklch, var(--tint) 85%, oklch(1 0 0 / 0.88));
+	box-shadow: 0 0.75rem 2rem oklch(0.2 0.04 278 / 0.16);
+}
+
+body[data-theme="light"] .tooltip__label {
+	color: oklch(0.25 0.03 278 / 0.78);
+}
+
+body[data-theme="light"] .tooltip__value {
+	color: oklch(0.16 0.03 278);
 }

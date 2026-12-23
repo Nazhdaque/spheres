@@ -1,4 +1,5 @@
 import Papa from "papaparse";
+import { getPaletteColor } from "./palettes.js";
 
 export class ParseError extends Error {
 	constructor(message, details = []) {
@@ -21,7 +22,7 @@ export default class DataParser {
 		{ pattern: /^(?:тыс\.?|k)$/i, factor: 1e3 },
 	]);
 
-	static parseTSV(tsvString) {
+	static parseTSV(tsvString, defaultPalette = "author") {
 		if (!tsvString || typeof tsvString !== "string" || !tsvString.trim()) {
 			throw new ParseError("Пустые данные TSV");
 		}
@@ -39,7 +40,7 @@ export default class DataParser {
 		const items = [];
 
 		for (const row of data ?? []) {
-			const parsedRow = this.#parseRow(row);
+			const parsedRow = this.#parseRow(row, items.length, defaultPalette);
 			if (parsedRow) {
 				items.push(parsedRow);
 			}
@@ -52,7 +53,7 @@ export default class DataParser {
 		return { items, meta: {} };
 	}
 
-	static #parseRow(row) {
+	static #parseRow(row, index, defaultPalette) {
 		if (!Array.isArray(row) || row.length === 0) return null;
 
 		let color = null;
@@ -81,8 +82,12 @@ export default class DataParser {
 
 		if (!parsedValue) return null;
 
+		const hasCustomColor = Boolean(color);
+
 		return {
-			color: color || "#888888",
+			color: color || getPaletteColor(defaultPalette, index),
+			hasCustomColor,
+			paletteIndex: index,
 			legend: textCells[0] ?? "",
 			...parsedValue,
 		};

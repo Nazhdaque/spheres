@@ -1,10 +1,12 @@
 import {
 	LEGEND_PLACES,
+	LIGHT_PRESETS,
 	SCALE_MODES,
 	SETTING_RANGES,
 	clampStep,
 	isTypingTarget,
 } from "./settings.js";
+import { PALETTE_NAMES } from "./palettes.js";
 import LegendLayout from "./LegendLayout.js";
 
 export default class ShortcutController {
@@ -28,6 +30,9 @@ export default class ShortcutController {
 		media,
 		onReverse,
 		onSort,
+		onLightChange,
+		onPaletteChange,
+		onThemeChange,
 		onOverlapChange,
 		onToggleWide,
 		onToggleMobile,
@@ -51,6 +56,9 @@ export default class ShortcutController {
 		this.#callbacks = {
 			onReverse,
 			onSort,
+			onLightChange,
+			onPaletteChange,
+			onThemeChange,
 			onOverlapChange,
 			onToggleWide,
 			onToggleMobile,
@@ -265,6 +273,11 @@ export default class ShortcutController {
 
 		if (altKey) {
 			const altActions = {
+				KeyT: () => {
+					const next = this.#settings.theme === "light" ? "dark" : "light";
+					this.#settings.theme = next;
+					this.#callbacks.onThemeChange?.(next);
+				},
 				KeyL: () => this.#media?.toggleLogo(),
 				ArrowRight: () => this.#media?.stepLogoZoom(1),
 				ArrowLeft: () => this.#media?.stepLogoZoom(-1),
@@ -302,6 +315,19 @@ export default class ShortcutController {
 				this.#settings.scale = next;
 				this.#spheresEl.dataset.scale = next;
 				this.#callbacks.onOverlapChange?.(this.#settings.overlapRatio);
+			},
+			KeyL: () => {
+				const idx = LIGHT_PRESETS.indexOf(this.#settings.light);
+				const next = LIGHT_PRESETS[(idx + 1) % LIGHT_PRESETS.length];
+				this.#settings.light = next;
+				this.#spheresEl.dataset.light = next;
+				this.#callbacks.onLightChange?.(next);
+			},
+			KeyP: () => {
+				const idx = PALETTE_NAMES.indexOf(this.#settings.palette);
+				const next = PALETTE_NAMES[(idx + 1) % PALETTE_NAMES.length];
+				this.#settings.palette = next;
+				this.#callbacks.onPaletteChange?.(next);
 			},
 			KeyT: () => {
 				const enabled = this.#toggleFlag("tooltips");

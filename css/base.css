@@ -52,10 +52,15 @@ body {
 	font-weight: 100;
 	background:
 		radial-gradient(
-			circle at center,
+			ellipse 88% 36% at 50% 62%,
+			var(--bg-floor-glow) 0%,
+			transparent 74%
+		),
+		radial-gradient(
+			circle at 50% 48%,
 			var(--dimmed-glow-center) 0%,
 			var(--dimmed-glow-edge) var(--calculated-radius),
-			oklch(0 0 0 / 0.95) 100%
+			var(--bg-vignette-edge) 100%
 		),
 		var(--bg-color);
 	background-repeat: no-repeat;
@@ -174,4 +179,13 @@ body[data-mobile] .logo {
 .drop-overlay.is-active {
 	opacity: 1;
 	transform: scale(1);
+}
+
+body[data-theme="light"] .drop-overlay {
+	background-color: color-mix(
+		in oklch,
+		var(--indigo-500) 12%,
+		oklch(0.98 0.01 278 / 0.88)
+	);
+	color: var(--text-main);
 }

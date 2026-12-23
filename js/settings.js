@@ -3,12 +3,17 @@
  * @typedef {'block' | 'flex'} LegendMode
  * @typedef {'area' | 'log' | 'linear'} ScaleMode
  * @typedef {'none' | 'asc' | 'desc'} SortMode
+ * @typedef {'studio' | 'warm' | 'cool' | 'sunset'} LightPreset
+ * @typedef {'dark' | 'light'} ThemeMode
  *
  * @typedef {Object} SpheresSettings
  * @property {string} dataUrl
  * @property {string} title
+ * @property {ThemeMode} theme
  * @property {ScaleMode} scale
  * @property {SortMode} sort
+ * @property {LightPreset} light
+ * @property {string} palette
  * @property {boolean} reverse
  * @property {boolean} layerOrder
  * @property {boolean} wide
@@ -35,6 +40,13 @@ export const LEGEND_MODES = Object.freeze(["block", "flex"]);
 export const SCALE_MODES = Object.freeze(["area", "log", "linear"]);
 
 export const SORT_MODES = Object.freeze(["none", "asc", "desc"]);
+
+export const LIGHT_PRESETS = Object.freeze([
+	"studio",
+	"warm",
+	"cool",
+	"sunset",
+]);
 
 export const SETTING_RANGES = Object.freeze({
 	overlapRatio: Object.freeze({ min: -1.5, max: 0.85, step: 0.05 }),
@@ -65,8 +77,11 @@ export const isTypingTarget = target => {
 export const settings = Object.freeze({
 	dataUrl: "data.tsv",
 	title: "",
+	theme: "dark",
 	scale: "area",
 	sort: "none",
+	light: "studio",
+	palette: "author",
 	reverse: true,
 	layerOrder: true,
 	wide: false,

@@ -10,6 +10,7 @@ export default class MediaController {
 	#defaultLogoSrc;
 	#logoUrl = null;
 	#bgUrl = null;
+	#theme = "dark";
 
 	#logoVisible = true;
 	#logoZoom = 1;
@@ -20,6 +21,11 @@ export default class MediaController {
 		this.#logoEl = document.querySelector(logoSelector);
 		this.#defaultLogoSrc = this.#logoEl?.getAttribute("src") ?? null;
 		this.#syncDOM();
+	}
+
+	setTheme(theme) {
+		this.#theme = theme === "light" ? "light" : "dark";
+		this.#syncDefaultLogoTheme();
 	}
 
 	handleImageFile(file) {
@@ -85,9 +91,7 @@ export default class MediaController {
 		this.#logoUrl = this.#revokeUrl(this.#logoUrl);
 		this.#bgUrl = this.#revokeUrl(this.#bgUrl);
 
-		if (this.#logoEl && this.#defaultLogoSrc !== null) {
-			this.#logoEl.setAttribute("src", this.#defaultLogoSrc);
-		}
+		this.#syncDefaultLogoTheme();
 
 		this.#logoVisible = true;
 		this.#logoZoom = 1;
@@ -99,6 +103,17 @@ export default class MediaController {
 	destroy() {
 		this.reset();
 		this.#logoEl = null;
+	}
+
+	#syncDefaultLogoTheme() {
+		if (!this.#logoEl || this.#logoUrl || !this.#defaultLogoSrc) return;
+
+		const themedSrc =
+			this.#theme === "light"
+				? this.#defaultLogoSrc.replace(/-w(\.[^.]+)$/i, "-b$1")
+				: this.#defaultLogoSrc.replace(/-b(\.[^.]+)$/i, "-w$1");
+
+		this.#logoEl.setAttribute("src", themedSrc);
 	}
 
 	#revokeUrl(url) {

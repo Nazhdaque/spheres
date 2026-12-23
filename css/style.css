@@ -1,7 +1,10 @@
 @layer common, components;
-@import url(root.css) layer(common);
-@import url(base.css) layer(common);
-@import url(legend.css) layer(components);
-@import url(tooltip.css) layer(components);
-@import url(spheres.css) layer(components);
-@import url(help.css) layer(components);
+@import url(./root.css) layer(common);
+@import url(./base.css) layer(common);
+@import url(./legend.css) layer(components);
+@import url(./tooltip.css) layer(components);
+@import url(./spheres/grid.css) layer(components);
+@import url(./spheres/scale.css) layer(components);
+@import url(./spheres/shader.css) layer(components);
+@import url(./spheres/states.css) layer(components);
+@import url(./help.css) layer(components);

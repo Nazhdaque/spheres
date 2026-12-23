@@ -1,6 +1,8 @@
 import "../css/style.css";
 import { settings, nextPaint, SORT_MODES } from "./settings.js";
 import { ParseError } from "./DataParser.js";
+import ColorConverter from "./ColorConverter.js";
+import { getPaletteColor } from "./palettes.js";
 import DataSource from "./DataSource.js";
 import DomRenderer from "./DomRenderer.js";
 import LegendLayout from "./LegendLayout.js";
@@ -26,6 +28,54 @@ class App {
 		pinned: "is-pinned",
 		activeSphere: "legend-active",
 		activeLegend: "sphere-active",
+	});
+
+	static #LIGHT_TOASTS = Object.freeze({
+		studio: {
+			label: "Свет",
+			value: "Студийный",
+			color: "oklch(0.92 0.015 260)",
+		},
+		warm: { label: "Свет", value: "Тёплый", color: "oklch(0.84 0.14 76)" },
+		cool: { label: "Свет", value: "Холодный", color: "oklch(0.82 0.13 228)" },
+		sunset: { label: "Свет", value: "Закатный", color: "oklch(0.78 0.16 350)" },
+	});
+
+	static #PALETTE_TOASTS = Object.freeze({
+		author: {
+			label: "Палитра",
+			value: "Авторская",
+			color: "oklch(0.55 0.18 290)",
+		},
+		tailwind: {
+			label: "Палитра",
+			value: "Tailwind",
+			color: "oklch(0.69 0.17 162)",
+		},
+		pastel: {
+			label: "Палитра",
+			value: "Пастель",
+			color: "oklch(0.84 0.11 345)",
+		},
+		"okabe-ito": {
+			label: "Палитра",
+			value: "Okabe–Ito",
+			color: "oklch(0.76 0.17 72)",
+		},
+		nord: { label: "Палитра", value: "Nord", color: "oklch(0.76 0.08 212)" },
+	});
+
+	static #THEME_TOASTS = Object.freeze({
+		dark: {
+			label: "Тема",
+			value: "Тёмная студия",
+			color: "oklch(0.61 0.22 278)",
+		},
+		light: {
+			label: "Тема",
+			value: "Светлая студия",
+			color: "oklch(0.88 0.06 85)",
+		},
 	});
 
 	#rootEl;
@@ -186,6 +236,8 @@ class App {
 			mobile: Boolean(explicitMobile ?? this.#mobileQuery.matches),
 		};
 
+		this.#applyTheme(this.#state.theme);
+
 		const rendered = DomRenderer.render(parsed, this.#rootEl, this.#state);
 		this.#applyLegendLayoutState(rendered.legendLayout);
 
@@ -207,6 +259,9 @@ class App {
 			return {
 				value: item.value,
 				legend: item.legend,
+				color: item.color,
+				hasCustomColor: item.hasCustomColor,
+				paletteIndex: item.paletteIndex ?? i,
 				sphere: spheresArr[domIdx],
 				legendEl: legendsArr[domIdx],
 			};
@@ -214,10 +269,7 @@ class App {
 
 		this.#view = {
 			scale: new ScaleManager(this.#dom.spheres, rendered.legendItems),
-			lumen: new Lumen(this.#dom.spheres, {
-				ease: 0.08,
-				limits: { min: 0.05, max: 0.95 },
-			}),
+			lumen: new Lumen(this.#dom.spheres, { ease: 0.08 }),
 			spheresNav: new SpheresNavigation(App.#SELECTORS.spheres),
 			legendNav: new LegendNavigation(App.#SELECTORS.legend),
 			shortcuts: new ShortcutController({
@@ -230,6 +282,12 @@ class App {
 				media: this.#media,
 				onReverse: () => this.#reorderSpheres(),
 				onSort: () => this.#cycleSort(),
+				onLightChange: light => this.#showLightToast(light),
+				onPaletteChange: palette => {
+					this.#applyPalette(palette);
+					this.#showPaletteToast(palette);
+				},
+				onThemeChange: theme => this.#applyTheme(theme, { toast: true }),
 				onOverlapChange: desired => this.#applyOverlap(desired),
 				onToggleWide: () => this.#applyOverlap(),
 				onToggleMobile: () => {
@@ -372,6 +430,51 @@ class App {
 		);
 	}
 
+	#applyTheme(theme = "dark", { toast = false } = {}) {
+		const resolved = theme === "light" ? "light" : "dark";
+		document.body.dataset.theme = resolved;
+		this.#media?.setTheme(resolved);
+
+		if (toast) {
+			const info = App.#THEME_TOASTS[resolved];
+			if (info) {
+				this.#tooltip?.showToast(info.label, info.value, info.color);
+			}
+		}
+	}
+
+	#showLightToast(lightName) {
+		const info = App.#LIGHT_TOASTS[lightName];
+		if (info) {
+			this.#tooltip?.showToast(info.label, info.value, info.color);
+		}
+	}
+
+	#showPaletteToast(paletteName) {
+		const info = App.#PALETTE_TOASTS[paletteName];
+		if (info) {
+			this.#tooltip?.showToast(info.label, info.value, info.color);
+		}
+	}
+
+	#applyPalette(paletteName, { useCustomColors = false } = {}) {
+		if (!this.#baseItems.length) return;
+
+		for (const item of this.#baseItems) {
+			const hex =
+				useCustomColors && item.hasCustomColor
+					? item.color
+					: getPaletteColor(paletteName, item.paletteIndex);
+			const { l, c, h } = ColorConverter.hexToOklch(hex);
+			const colorString = `oklch(${l} ${c} ${h})`;
+
+			item.sphere?.style.setProperty("--c-main", colorString);
+			item.legendEl?.style.setProperty("--c-main", colorString);
+		}
+
+		this.#dom.spheres?.dispatchEvent(new Event("scroll"));
+	}
+
 	#getOrderedItems(sort = this.#state.sort, reverse = this.#state.reverse) {
 		const ordered = [...this.#baseItems];
 		if (sort === "asc") {
@@ -483,23 +586,27 @@ class App {
 	#resetSpheres() {
 		if (!this.#state || !this.#dom.spheres) return;
 
-		const { scale, sort, reverse, layerOrder, overlapRatio } =
+		const { scale, sort, light, palette, reverse, layerOrder, overlapRatio } =
 			this.#baseSettings;
 
 		Object.assign(this.#state, {
 			scale,
 			sort,
+			light,
+			palette,
 			reverse,
 			layerOrder,
 			overlapRatio,
 		});
 
 		this.#dom.spheres.dataset.scale = scale;
+		this.#dom.spheres.dataset.light = light;
 		this.#dom.spheres.style.setProperty(
 			"--layer-order",
 			layerOrder ? "1" : "0",
 		);
 
+		this.#applyPalette(palette, { useCustomColors: true });
 		this.#reorderSpheres();
 		this.#state.overlapRatio = this.#applyOverlap(overlapRatio) ?? overlapRatio;
 	}
@@ -537,6 +644,7 @@ class App {
 	async #resetAll() {
 		this.#teardownView();
 		this.#media?.reset();
+		this.#applyTheme(this.#baseSettings.theme);
 		this.#tooltip?.setEnabled(this.#baseSettings.tooltips);
 		if (location.hash) {
 			history.replaceState(null, "", location.pathname + location.search);

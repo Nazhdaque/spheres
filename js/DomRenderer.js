@@ -88,6 +88,7 @@ export default class DomRenderer {
 		const title = (opts.title ?? "").trim();
 		const isReverse = Boolean(opts.reverse);
 		const scaleMode = opts.scale ?? "area";
+		const lightPreset = opts.light ?? "studio";
 		const layerOrder = Boolean(opts.layerOrder);
 		const isCompact = opts.compact !== false;
 
@@ -116,6 +117,7 @@ export default class DomRenderer {
 		const spheresList = document.createElement("ul");
 		spheresList.className = "spheres";
 		spheresList.dataset.scale = scaleMode;
+		spheresList.dataset.light = lightPreset;
 		spheresList.style.setProperty("--layer-order", layerOrder ? "1" : "0");
 		if (opts.overlapRatio !== undefined) {
 			spheresList.style.setProperty(
