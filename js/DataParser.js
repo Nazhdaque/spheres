@@ -1,5 +1,6 @@
 import Papa from "papaparse";
 import { getPaletteColor } from "./palettes.js";
+import { settings } from "./settings.js";
 
 export class ParseError extends Error {
 	constructor(message, details = []) {
@@ -22,7 +23,7 @@ export default class DataParser {
 		{ pattern: /^(?:тыс\.?|k)$/i, factor: 1e3 },
 	]);
 
-	static parseTSV(tsvString, defaultPalette = "author") {
+	static parseTSV(tsvString, defaultPalette = settings.palette) {
 		if (!tsvString || typeof tsvString !== "string" || !tsvString.trim()) {
 			throw new ParseError("Пустые данные TSV");
 		}

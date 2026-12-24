@@ -208,11 +208,12 @@
 
 .help-modal__bullets li::before {
 	content: "";
-	position: absolute;
-	left: 0.15em;
-	top: 0.58em;
-	width: 0.32em;
-	height: 0.32em;
+	display: inline-block;
+	width: 0.34em;
+	height: 0.34em;
+	margin-left: -1.15em;
+	margin-right: 0.81em;
+	vertical-align: 0.18em;
 	border-radius: 50%;
 	background-color: color-mix(in oklch, var(--accent-brass) 78%, transparent);
 }

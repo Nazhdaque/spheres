@@ -244,3 +244,15 @@ body[data-theme="light"] .legend li:focus-visible::before {
 		0 0 0 4.5px oklch(from var(--c-main) l c h / 0.85),
 		0 2px 6px oklch(from var(--c-main) l c h / 0.26);
 }
+
+.legend li:focus-visible {
+	outline: none;
+}
+
+.legend:focus-visible {
+	outline: none;
+	box-shadow:
+		var(--glass-shadow),
+		0 0 0 var(--focus-ring-offset) var(--ring-gap-color),
+		0 0 0 calc(var(--focus-ring-offset) + var(--focus-ring-width)) var(--accent);
+}
