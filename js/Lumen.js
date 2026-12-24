@@ -1,18 +1,26 @@
+/* ==========================================================================
+   LUMEN — ДВИЖОК ДИНАМИЧЕСКОГО СТУДИЙНОГО ОСВЕЩЕНИЯ И СТЕКЛЯННЫХ БЛИКОВ
+   ========================================================================== */
 import ShadowCanvas from "./ShadowCanvas.js";
 
 export default class Lumen {
+	/* --- 1.1. Приватные поля и состояние источника света --- */
 	#container;
 	#shadows;
 	#ease;
 	#minLimit;
 	#maxLimit;
 
+	#glassSurfaces = [];
 	#target = { x: 0.28, y: 0.72, z: 0.65 };
 	#current = { x: 0.28, y: 0.72, z: 0.65 };
 	#rafId = null;
 	#keepAliveUntil = 0;
 	#abortCtrl = new AbortController();
 
+	/* ==========================================================================
+	   1. ИНИЦИАЛИЗАЦИЯ И ЖИЗНЕННЫЙ ЦИКЛ
+	   ========================================================================== */
 	constructor(
 		container,
 		{ ease = 0.11, limits = { min: 0.01, max: 0.99 } } = {},
@@ -23,8 +31,15 @@ export default class Lumen {
 		this.#minLimit = limits.min;
 		this.#maxLimit = limits.max;
 
+		this.syncGlassSurfaces();
 		this.#apply(this.#current);
 		this.#bindEvents();
+	}
+
+	syncGlassSurfaces() {
+		this.#glassSurfaces = Array.from(
+			document.querySelectorAll(".legend, #help-modal, .tooltip"),
+		);
 	}
 
 	destroy() {
@@ -35,9 +50,13 @@ export default class Lumen {
 		}
 		this.#shadows?.destroy();
 		this.#shadows = null;
+		this.#glassSurfaces = [];
 		this.#container = null;
 	}
 
+	/* ==========================================================================
+	   2. ОБРАБОТКА СОБЫТИЙ И ПЛАНИРОВЩИК КАДРОВ (RAF LOOP)
+	   ========================================================================== */
 	#bindEvents() {
 		const { signal } = this.#abortCtrl;
 
@@ -162,13 +181,22 @@ export default class Lumen {
 		}
 	}
 
+	/* ==========================================================================
+	   3. РАСЧЁТ ПАРАЛЛАКСА СВЕТА, БЛИКОВ СТЕКЛА И СБОР ГЕОМЕТРИИ СФЕР
+	   ========================================================================== */
 	#updateGlassSheen(lampX, lampY) {
-		const surfaces = document.querySelectorAll(
-			".legend:not([hidden]), .help-modal[open], .tooltip:popover-open",
-		);
-		for (const el of surfaces) {
+		if (!this.#glassSurfaces.length) {
+			this.syncGlassSurfaces();
+		}
+
+		for (const el of this.#glassSurfaces) {
+			if (!el?.isConnected || el.hidden) continue;
+			if (el.tagName === "DIALOG" && !el.open) continue;
+			if (el.hasAttribute("popover") && !el.matches(":popover-open")) continue;
+
 			const rect = el.getBoundingClientRect();
 			if (!rect.width) continue;
+
 			const zoom = parseFloat(el.style.getPropertyValue("--zoom")) || 1;
 			el.style.setProperty(
 				"--sheen-x",
@@ -179,6 +207,37 @@ export default class Lumen {
 				`${((lampY - rect.top) / zoom).toFixed(1)}px`,
 			);
 		}
+	}
+
+	#measureSpheres() {
+		const children = this.#container.children;
+		const total = children.length;
+		const measured = [];
+		let baselineY = 0;
+
+		for (let i = 0; i < total; i++) {
+			const el = children[i];
+			const widthPx = el.offsetWidth;
+			if (!widthPx) continue;
+
+			const rect = el.getBoundingClientRect();
+			const isHovered = el.matches(":hover");
+			const isPinned = el.classList.contains("is-pinned");
+			const isLegendActive = el.classList.contains("legend-active");
+			const isRaised = isHovered || isPinned || isLegendActive;
+
+			if (!isRaised && rect.bottom > baselineY) {
+				baselineY = rect.bottom;
+			}
+
+			measured.push({ el, i, widthPx, rect, isHovered, isPinned, isRaised });
+		}
+
+		if (!baselineY && measured.length) {
+			baselineY = Math.max(...measured.map(m => m.rect.bottom));
+		}
+
+		return { measured, baselineY, total };
 	}
 
 	#apply({ x, y, z }) {
@@ -194,37 +253,18 @@ export default class Lumen {
 		this.#container.style.setProperty("--light-pos-z", z.toFixed(4));
 		this.#updateGlassSheen(lampX, lampY);
 
-		const spheres = Array.from(this.#container.children);
-		let floorY = 0;
-		for (const el of spheres) {
-			if (
-				!el.matches(":hover") &&
-				!el.classList.contains("is-pinned") &&
-				!el.classList.contains("legend-active")
-			) {
-				const b = el.getBoundingClientRect().bottom;
-				if (b > floorY) floorY = b;
-			}
-		}
-		if (!floorY && spheres.length) {
-			floorY = Math.max(
-				...spheres.map(el => el.getBoundingClientRect().bottom),
-			);
-		}
-
+		const { measured, baselineY, total } = this.#measureSpheres();
 		const backAmount = Math.max(0, (y - 0.78) / 0.21);
 
-		const localLights = new Map();
-		for (const el of spheres) {
-			const rect = el.getBoundingClientRect();
-			if (!rect.width) continue;
-
+		const sceneSnapshot = [];
+		for (const m of measured) {
+			const { el, rect } = m;
 			const cx = rect.left + rect.width / 2;
 			const cy = rect.top + rect.height / 2;
 
 			const deltaX = (lampX - cx) / vw;
 			const deltaY = (cy - lampY) / vh;
-			const floorDeltaY = (floorY - lampY) / vh;
+			const floorDeltaY = (baselineY - lampY) / vh;
 
 			const lx = this.#clamp(0.5 + deltaX * 1.15, -0.18, 1.18);
 			const ly = this.#clamp(
@@ -242,15 +282,15 @@ export default class Lumen {
 			el.style.setProperty("--light-pos-z", lz.toFixed(4));
 			el.style.setProperty("--light-back", backAmount.toFixed(4));
 
-			localLights.set(el, {
-				x: lx,
-				y: ly,
-				z: lz,
-				floorY: floorLy,
-				back: backAmount,
+			sceneSnapshot.push({
+				...m,
+				light: { x: lx, y: ly, z: lz, floorY: floorLy, back: backAmount },
 			});
 		}
 
-		this.#shadows?.render({ x, y, z, back: backAmount }, localLights);
+		this.#shadows?.render(
+			{ x, y, z, back: backAmount },
+			{ items: sceneSnapshot, baselineY, total },
+		);
 	}
 }

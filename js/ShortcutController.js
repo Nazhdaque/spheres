@@ -1,3 +1,6 @@
+/* ==========================================================================
+   SHORTCUT CONTROLLER — РЕЕСТР КОМАНД И ГОРЯЧИЕ КЛАВИШИ СЦЕНЫ
+   ========================================================================== */
 import {
 	LEGEND_PLACES,
 	LIGHT_PRESETS,
@@ -12,6 +15,7 @@ import { PALETTE_NAMES } from "./palettes.js";
 import LegendLayout from "./LegendLayout.js";
 
 export default class ShortcutController {
+	/* --- 1.1. Приватные поля и ссылки на контроллеры --- */
 	#spheresEl;
 	#legendWrapperEl;
 	#legendListEl;
@@ -20,8 +24,12 @@ export default class ShortcutController {
 	#callbacks;
 	#helpModal;
 	#media;
+	#actions;
 	#abortCtrl = new AbortController();
 
+	/* ==========================================================================
+	   1. ИНИЦИАЛИЗАЛИЗАЦИЯ И ЖИЗНЕННЫЙ ЦИКЛ
+	   ========================================================================== */
 	constructor({
 		spheresEl,
 		legendWrapperEl,
@@ -75,6 +83,8 @@ export default class ShortcutController {
 			onReset,
 		};
 
+		this.#actions = this.#buildActions();
+
 		window.addEventListener("keydown", e => this.#handleKeyDown(e), {
 			signal: this.#abortCtrl.signal,
 		});
@@ -87,6 +97,18 @@ export default class ShortcutController {
 		this.#legendListEl = null;
 		this.#helpModal = null;
 		this.#media = null;
+		this.#actions = null;
+	}
+
+	/* ==========================================================================
+	   2. ПУБЛИЧНЫЙ ВЫЗОВ КОМАНД И ВСПОМОГАТЕЛЬНЫЕ ОПЕРАЦИИ
+	   ========================================================================== */
+	execute(actionId) {
+		if (!actionId || !this.#actions) return false;
+		const handler = this.#actions[actionId];
+		if (!handler) return false;
+		handler();
+		return true;
 	}
 
 	#isNavigationContext(e) {
@@ -103,6 +125,22 @@ export default class ShortcutController {
 		return next;
 	}
 
+	#toggleFlag(key) {
+		const next = !this.#settings[key];
+		this.#settings[key] = next;
+		return next;
+	}
+
+	#cycleValue(key, list) {
+		const idx = list.indexOf(this.#settings[key]);
+		const next = list[(idx + 1) % list.length];
+		this.#settings[key] = next;
+		return next;
+	}
+
+	/* ==========================================================================
+	   3. УПРАВЛЕНИЕ РАСКЛАДКОЙ И РАЗМЕРАМИ ЛЕГЕНДЫ
+	   ========================================================================== */
 	#toggleLegendMode() {
 		const mode = this.#settings.legendMode === "flex" ? "block" : "flex";
 		this.#settings.legendMode = mode;
@@ -118,7 +156,7 @@ export default class ShortcutController {
 		this.#callbacks.onLegendLayoutChange?.();
 	}
 
-	#setLegendCols(desiredCols) {
+	#stepLegendCols(dir) {
 		if (!this.#legendListEl) return;
 
 		if (this.#settings.legendMode === "flex") {
@@ -142,8 +180,11 @@ export default class ShortcutController {
 			),
 		);
 
-		const clamped = Math.min(maxScreenCols, Math.max(1, desiredCols));
-		const resolved = LegendLayout.resolveNonEmptyCols(clamped, count);
+		const current = this.#settings.legendCols || 1;
+		const target = Math.min(maxScreenCols, Math.max(1, current + dir));
+		const resolved = LegendLayout.resolveNonEmptyCols(target, count);
+
+		if (resolved === current) return;
 
 		this.#settings.legendCols = resolved;
 		if (this.#layoutMeta) {
@@ -216,16 +257,99 @@ export default class ShortcutController {
 	}
 
 	#cycleLegendPlace() {
-		const idx = LEGEND_PLACES.indexOf(this.#settings.legendPlace);
-		const next = LEGEND_PLACES[(idx + 1) % LEGEND_PLACES.length];
-		this.#settings.legendPlace = next;
+		const next = this.#cycleValue("legendPlace", LEGEND_PLACES);
 		this.#legendWrapperEl?.style.setProperty("--place", next);
 	}
 
-	#toggleFlag(key) {
-		const next = !this.#settings[key];
-		this.#settings[key] = next;
-		return next;
+	/* ==========================================================================
+	   4. ЕДИНЫЙ РЕЕСТР КОМАНД И ДИСПЕТЧЕР КЛАВИАТУРЫ
+	   ========================================================================== */
+	#buildActions() {
+		return Object.freeze({
+			// Сферы
+			"spheres:spread": () => {
+				const next = this.#stepValue("overlapRatio", -1);
+				this.#settings.overlapRatio =
+					this.#callbacks.onOverlapChange?.(next) ?? next;
+			},
+			"spheres:compact": () => {
+				const next = this.#stepValue("overlapRatio", 1);
+				this.#settings.overlapRatio =
+					this.#callbacks.onOverlapChange?.(next) ?? next;
+			},
+			"spheres:reverse": () => {
+				const on = this.#toggleFlag("reverse");
+				this.#callbacks.onReverse?.(on);
+			},
+			"spheres:layer": () => {
+				const on = this.#toggleFlag("layerOrder");
+				this.#spheresEl?.style.setProperty("--layer-order", on ? "1" : "0");
+			},
+			"spheres:sort": () => this.#callbacks.onSort?.(),
+			"spheres:scale": () => {
+				const next = this.#cycleValue("scale", SCALE_MODES);
+				if (this.#spheresEl) this.#spheresEl.dataset.scale = next;
+				this.#callbacks.onOverlapChange?.(this.#settings.overlapRatio);
+			},
+			"spheres:light": () => {
+				const next = this.#cycleValue("light", LIGHT_PRESETS);
+				if (this.#spheresEl) this.#spheresEl.dataset.light = next;
+				this.#callbacks.onLightChange?.(next);
+			},
+			"spheres:palette": () => {
+				const next = this.#cycleValue("palette", PALETTE_NAMES);
+				this.#callbacks.onPaletteChange?.(next);
+			},
+			"spheres:tooltips": () => {
+				const enabled = this.#toggleFlag("tooltips");
+				this.#callbacks.onToggleTooltips?.(enabled);
+			},
+			"spheres:wide": () => {
+				const wide = this.#toggleFlag("wide");
+				this.#callbacks.onToggleWide?.(wide);
+			},
+			"spheres:mobile": () => {
+				const mobile = this.#toggleFlag("mobile");
+				this.#callbacks.onToggleMobile?.(mobile);
+			},
+			"spheres:reset": () => this.#callbacks.onResetSpheres?.(),
+
+			// Легенда
+			"legend:mode": () => this.#toggleLegendMode(),
+			"legend:colsUp": () => this.#stepLegendCols(1),
+			"legend:colsDown": () => this.#stepLegendCols(-1),
+			"legend:expand": () => {
+				const dir = this.#settings.legendPlace.endsWith("end") ? -1 : 1;
+				this.#updateLegendWidth(dir);
+			},
+			"legend:shrink": () => {
+				const dir = this.#settings.legendPlace.endsWith("end") ? 1 : -1;
+				this.#updateLegendWidth(dir);
+			},
+			"legend:zoomIn": () => this.#stepLegendZoom(1),
+			"legend:zoomOut": () => this.#stepLegendZoom(-1),
+			"legend:place": () => this.#cycleLegendPlace(),
+			"legend:title": () => this.#callbacks.onEditTitle?.(),
+			"legend:toggle": () => this.#callbacks.onToggleLegend?.(),
+			"legend:reset": () => this.#callbacks.onResetLegend?.(),
+
+			// Логотип и фон
+			"media:logoToggle": () => this.#media?.toggleLogo(),
+			"media:logoZoomIn": () => this.#media?.stepLogoZoom(1),
+			"media:logoZoomOut": () => this.#media?.stepLogoZoom(-1),
+			"media:bgToggle": () => this.#media?.toggleBackground(),
+			"media:bgBrightUp": () => this.#media?.stepBgBrightness(1),
+			"media:bgBrightDown": () => this.#media?.stepBgBrightness(-1),
+			"media:reset": () => this.#callbacks.onResetMedia?.(),
+
+			// Холст и управление
+			"canvas:theme": () => {
+				const next = this.#cycleValue("theme", THEME_MODES);
+				this.#callbacks.onThemeChange?.(next);
+			},
+			"canvas:clearPins": () => this.#callbacks.onClearPins?.(),
+			"canvas:resetAll": () => this.#callbacks.onReset?.(),
+		});
 	}
 
 	#handleKeyDown(e) {
@@ -254,115 +378,66 @@ export default class ShortcutController {
 
 		if (!e.shiftKey && !e.altKey && this.#isNavigationContext(e)) return;
 
-		const action = this.#resolveAction(e);
-		if (!action) return;
+		const actionId = this.#resolveActionId(e);
+		if (!actionId) return;
 
 		e.preventDefault();
-		action();
+		this.execute(actionId);
 	}
 
-	#resolveAction(e) {
-		const { code, shiftKey, altKey } = e;
-
+	#resolveActionId({ code, shiftKey, altKey }) {
 		if (shiftKey && altKey) {
-			if (code === "KeyR") return () => this.#callbacks.onReset?.();
-			return null;
+			return code === "KeyR" ? "canvas:resetAll" : null;
 		}
 
 		if (shiftKey) {
-			if (code === "Digit0") return () => this.#toggleLegendMode();
-			if (/^Digit[1-9]$/.test(code)) {
-				const cols = Number(code.slice(5));
-				return () => this.#setLegendCols(cols);
-			}
-			const expandDir = this.#settings.legendPlace.endsWith("end") ? -1 : 1;
-			const shiftActions = {
-				ArrowRight: () => this.#updateLegendWidth(expandDir),
-				ArrowLeft: () => this.#updateLegendWidth(-expandDir),
-				ArrowUp: () => this.#stepLegendZoom(1),
-				ArrowDown: () => this.#stepLegendZoom(-1),
-				KeyC: () => this.#cycleLegendPlace(),
-				KeyT: () => this.#callbacks.onEditTitle?.(),
-				KeyL: () => this.#callbacks.onToggleLegend?.(),
-				KeyR: () => this.#callbacks.onResetLegend?.(),
+			if (code === "Digit0") return "legend:mode";
+
+			const shiftMap = {
+				Equal: "legend:colsUp",
+				NumpadAdd: "legend:colsUp",
+				Minus: "legend:colsDown",
+				NumpadSubtract: "legend:colsDown",
+				ArrowRight: "legend:expand",
+				ArrowLeft: "legend:shrink",
+				ArrowUp: "legend:zoomIn",
+				ArrowDown: "legend:zoomOut",
+				KeyC: "legend:place",
+				KeyT: "legend:title",
+				KeyL: "legend:toggle",
+				KeyR: "legend:reset",
 			};
-			return shiftActions[code];
+			return shiftMap[code] ?? null;
 		}
 
 		if (altKey) {
-			const altActions = {
-				KeyT: () => {
-					const idx = THEME_MODES.indexOf(this.#settings.theme);
-					const next = THEME_MODES[(idx + 1) % THEME_MODES.length];
-					this.#settings.theme = next;
-					this.#callbacks.onThemeChange?.(next);
-				},
-				KeyL: () => this.#media?.toggleLogo(),
-				ArrowRight: () => this.#media?.stepLogoZoom(1),
-				ArrowLeft: () => this.#media?.stepLogoZoom(-1),
-				KeyB: () => this.#media?.toggleBackground(),
-				ArrowUp: () => this.#media?.stepBgBrightness(1),
-				ArrowDown: () => this.#media?.stepBgBrightness(-1),
-				KeyR: () => this.#callbacks.onResetMedia?.(),
+			const altMap = {
+				KeyT: "canvas:theme",
+				KeyL: "media:logoToggle",
+				ArrowRight: "media:logoZoomIn",
+				ArrowLeft: "media:logoZoomOut",
+				KeyB: "media:bgToggle",
+				ArrowUp: "media:bgBrightUp",
+				ArrowDown: "media:bgBrightDown",
+				KeyR: "media:reset",
 			};
-			return altActions[code];
+			return altMap[code] ?? null;
 		}
 
-		const baseActions = {
-			ArrowRight: () => {
-				const next = this.#stepValue("overlapRatio", -1);
-				this.#settings.overlapRatio =
-					this.#callbacks.onOverlapChange?.(next) ?? next;
-			},
-			ArrowLeft: () => {
-				const next = this.#stepValue("overlapRatio", 1);
-				this.#settings.overlapRatio =
-					this.#callbacks.onOverlapChange?.(next) ?? next;
-			},
-			ArrowDown: () => {
-				const on = this.#toggleFlag("reverse");
-				this.#callbacks.onReverse?.(on);
-			},
-			ArrowUp: () => {
-				const on = this.#toggleFlag("layerOrder");
-				this.#spheresEl.style.setProperty("--layer-order", on ? "1" : "0");
-			},
-			KeyO: () => this.#callbacks.onSort?.(),
-			KeyS: () => {
-				const idx = SCALE_MODES.indexOf(this.#settings.scale);
-				const next = SCALE_MODES[(idx + 1) % SCALE_MODES.length];
-				this.#settings.scale = next;
-				this.#spheresEl.dataset.scale = next;
-				this.#callbacks.onOverlapChange?.(this.#settings.overlapRatio);
-			},
-			KeyL: () => {
-				const idx = LIGHT_PRESETS.indexOf(this.#settings.light);
-				const next = LIGHT_PRESETS[(idx + 1) % LIGHT_PRESETS.length];
-				this.#settings.light = next;
-				this.#spheresEl.dataset.light = next;
-				this.#callbacks.onLightChange?.(next);
-			},
-			KeyP: () => {
-				const idx = PALETTE_NAMES.indexOf(this.#settings.palette);
-				const next = PALETTE_NAMES[(idx + 1) % PALETTE_NAMES.length];
-				this.#settings.palette = next;
-				this.#callbacks.onPaletteChange?.(next);
-			},
-			KeyT: () => {
-				const enabled = this.#toggleFlag("tooltips");
-				this.#callbacks.onToggleTooltips?.(enabled);
-			},
-			KeyW: () => {
-				const wide = this.#toggleFlag("wide");
-				this.#callbacks.onToggleWide?.(wide);
-			},
-			KeyM: () => {
-				const mobile = this.#toggleFlag("mobile");
-				this.#callbacks.onToggleMobile?.(mobile);
-			},
-			KeyR: () => this.#callbacks.onResetSpheres?.(),
+		const baseMap = {
+			ArrowRight: "spheres:spread",
+			ArrowLeft: "spheres:compact",
+			ArrowDown: "spheres:reverse",
+			ArrowUp: "spheres:layer",
+			KeyO: "spheres:sort",
+			KeyS: "spheres:scale",
+			KeyL: "spheres:light",
+			KeyP: "spheres:palette",
+			KeyT: "spheres:tooltips",
+			KeyW: "spheres:wide",
+			KeyM: "spheres:mobile",
+			KeyR: "spheres:reset",
 		};
-
-		return baseActions[code];
+		return baseMap[code] ?? null;
 	}
 }

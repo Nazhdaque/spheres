@@ -1,6 +1,8 @@
 /* ==========================================================================
    SHADOW CANVAS — ОПТИЧЕСКИЙ ДВИЖОК ТЕНЕЙ И РЕФЛЕКСОВ СЦЕНЫ
    ========================================================================== */
+import ColorConverter from "./ColorConverter.js";
+
 export default class ShadowCanvas {
 	/* --- 1.1. Приватные поля и состояние слоёв --- */
 	#container;
@@ -12,6 +14,8 @@ export default class ShadowCanvas {
 	#width = 0;
 	#height = 0;
 	#colorCache = new WeakMap();
+	#specularCache = new WeakMap();
+	#lastFrame = null;
 	#resizeObserver;
 
 	/* ==========================================================================
@@ -45,6 +49,7 @@ export default class ShadowCanvas {
 		this.#floorCtx = null;
 		this.#sphereCanvas = null;
 		this.#sphereCtx = null;
+		this.#lastFrame = null;
 		this.#container = null;
 	}
 
@@ -66,7 +71,9 @@ export default class ShadowCanvas {
 	/* ==========================================================================
 	   2. ГЛАВНЫЙ ЦИКЛ РАСЧЁТА СЦЕНЫ И КАДРОВОЙ ОТРИСОВКИ
 	   ========================================================================== */
-	render(globalLight, localLights = null) {
+	render(globalLight, snapshot = null) {
+		this.#lastFrame = { globalLight, snapshot };
+
 		if (
 			!this.#floorCtx ||
 			!this.#sphereCtx ||
@@ -80,43 +87,19 @@ export default class ShadowCanvas {
 		this.#floorCtx.clearRect(0, 0, this.#width, this.#height);
 		this.#sphereCtx.clearRect(0, 0, this.#width, this.#height);
 
-		const spheres = this.#container.children;
-		const total = spheres.length;
-		if (!total) return;
+		const measured = snapshot?.items ?? [];
+		const total = snapshot?.total ?? measured.length;
+		const baselineY = snapshot?.baselineY ?? 0;
+		if (!measured.length) return;
 
 		const isLightTheme = document.body.dataset.theme === "light";
 		const layerInverted =
 			this.#container.style.getPropertyValue("--layer-order") === "1";
 
-		/* --- 2.1. Сбор геометрии, опорной плоскости и 3D-векторов света --- */
-		const rawItems = [];
-		let baselineY = 0;
-
-		for (let i = 0; i < total; i++) {
-			const el = spheres[i];
-			const widthPx = el.offsetWidth;
-			if (!widthPx) continue;
-
-			const rect = el.getBoundingClientRect();
-			const isHovered = el.matches(":hover");
-			const isPinned = el.classList.contains("is-pinned");
-			const isLegendActive = el.classList.contains("legend-active");
-			const isRaised = isHovered || isPinned || isLegendActive;
-
-			if (!isRaised && rect.bottom > baselineY) {
-				baselineY = rect.bottom;
-			}
-
-			rawItems.push({ el, i, widthPx, rect, isHovered, isPinned, isRaised });
-		}
-
-		if (!baselineY && rawItems.length) {
-			baselineY = Math.max(...rawItems.map(item => item.rect.bottom));
-		}
-
-		const items = rawItems.map(
-			({ el, i, widthPx, rect, isHovered, isPinned, isRaised }) => {
-				const light = localLights?.get(el) ?? globalLight;
+		/* --- 2.1. Построение 3D-дескрипторов сфер из готового снимка геометрии --- */
+		const items = measured.map(
+			({ el, i, widthPx, rect, isHovered, isPinned, light: localLight }) => {
+				const light = localLight ?? globalLight;
 
 				const rayX = (0.5 - light.x) * 2.8;
 				const rayY = (light.y - 0.5) * 1.8;
@@ -144,7 +127,10 @@ export default class ShadowCanvas {
 					floorY,
 					radius,
 					currentRadius,
-					isRaised,
+					isRaised: Boolean(
+						localLight &&
+						(isHovered || isPinned || el.classList.contains("legend-active")),
+					),
 					liftFactor,
 					specular: 1,
 					lightX: light.x,
@@ -177,7 +163,7 @@ export default class ShadowCanvas {
 			const target = items[i];
 			if (target.isRaised) {
 				target.specular = 1;
-				target.el.style.setProperty("--specular-opacity", "1");
+				this.#setSpecularProperty(target.el, "1");
 				continue;
 			}
 
@@ -216,8 +202,14 @@ export default class ShadowCanvas {
 			}
 
 			target.specular = minSpecular;
-			target.el.style.setProperty("--specular-opacity", minSpecular.toFixed(2));
+			this.#setSpecularProperty(target.el, minSpecular.toFixed(2));
 		}
+	}
+
+	#setSpecularProperty(el, formattedValue) {
+		if (this.#specularCache.get(el) === formattedValue) return;
+		this.#specularCache.set(el, formattedValue);
+		el.style.setProperty("--specular-opacity", formattedValue);
 	}
 
 	/* ==========================================================================
@@ -426,7 +418,6 @@ export default class ShadowCanvas {
 		const depthDelta = floorLightY - 0.74;
 		const elevation = Math.max(0.28, Math.min(0.98, floorLightY));
 
-		// Наверху веер спокойнее по горизонтали; при уходе назад сохраняем перспективное сужение
 		const highAngleDamp = 1 - Math.max(0, depthDelta) * 0.38;
 		const backAngleDamp = depthDelta < 0 ? 1 + depthDelta * 0.35 : 1;
 		const rayX = (0.5 - lightX) * 2.9 * highAngleDamp * backAngleDamp;
@@ -450,7 +441,6 @@ export default class ShadowCanvas {
 			(0.78 + 0.22 * elevation) *
 			themeAlphaScale;
 
-		// В перспективе задняя часть стола чуть более сжата по вертикали, но тень не исчезает
 		const perspectiveSquash =
 			depthDelta < 0 ? Math.max(0.68, 1 + depthDelta * 0.55) : 1;
 
@@ -510,12 +500,12 @@ export default class ShadowCanvas {
 		const cached = this.#colorCache.get(el);
 		if (cached && cached.raw === raw) return cached;
 
-		const match = raw.match(/oklch\(\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)/i);
-		const parsed = match
+		const oklch = ColorConverter.parseOklch(raw);
+		const parsed = oklch
 			? {
 					raw,
-					chroma: parseFloat(match[2]),
-					hue: parseFloat(match[3]).toFixed(1),
+					chroma: oklch.c,
+					hue: oklch.h.toFixed(1),
 				}
 			: { raw, chroma: null, hue: "278" };
 
@@ -543,5 +533,9 @@ export default class ShadowCanvas {
 		}
 		this.#floorCtx?.setTransform(this.#dpr, 0, 0, this.#dpr, 0, 0);
 		this.#sphereCtx?.setTransform(this.#dpr, 0, 0, this.#dpr, 0, 0);
+
+		if (this.#lastFrame) {
+			this.render(this.#lastFrame.globalLight, this.#lastFrame.snapshot);
+		}
 	}
 }

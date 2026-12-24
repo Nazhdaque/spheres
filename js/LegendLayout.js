@@ -1,4 +1,10 @@
+/* ==========================================================================
+   LEGEND LAYOUT — РАСЧЁТ АДАПТИВНОЙ СЕТКИ И ГРАНИЦ ПЛАШКИ ЛЕГЕНДЫ
+   ========================================================================== */
+import { SETTING_RANGES } from "./settings.js";
+
 export default class LegendLayout {
+	/* --- 1.1. Конфигурация типографических метрик и порогов --- */
 	static #CONFIG = Object.freeze({
 		baseFontSizePx: 13.6,
 		charWidthEm: 0.58,
@@ -7,15 +13,18 @@ export default class LegendLayout {
 		chromeEm: 2.66,
 		minColWidthPx: 115,
 		maxColWidthPx: 235,
-		minWidthVw: 18,
-		desktopMaxWidthVw: 75,
+		minWidthVw: SETTING_RANGES.legendWidth.min,
+		desktopMaxWidthVw: SETTING_RANGES.legendWidth.max,
 		mobileMaxWidthVw: 96,
 		flexCharThreshold: 14,
 		flexMaxItems: 8,
-		maxCols: 9,
+		maxCols: SETTING_RANGES.legendCols.max,
 		defaultViewportPx: 1440,
 	});
 
+	/* ==========================================================================
+	   1. АНАЛИЗ ТЕКСТА И МЕТРИК КОЛОНОК
+	   ========================================================================== */
 	static #metrics(zoom = 1) {
 		const { baseFontSizePx, colGapEm, chromeEm, defaultViewportPx } =
 			this.#CONFIG;
@@ -72,15 +81,9 @@ export default class LegendLayout {
 		);
 	}
 
-	static computeMinReasonableWidth(cols, maxWordLen = 10, zoom = 1) {
-		const { charWidthEm, markerAndGapEm, minColWidthPx } = this.#CONFIG;
-		const { pxPerEm, gapPx, chromePx } = this.#metrics(zoom);
-		const wordColPx =
-			(maxWordLen * charWidthEm + markerAndGapEm + 0.6) * pxPerEm;
-		const colPx = Math.max(minColWidthPx * zoom, wordColPx);
-		return colPx * cols + Math.max(0, cols - 1) * gapPx + chromePx;
-	}
-
+	/* ==========================================================================
+	   2. ВЫЧИСЛЕНИЕ ЧИСЛА КОЛОНОК И ШИРИНЫ КОНТЕЙНЕРА
+	   ========================================================================== */
 	static computeWidthForCols(cols, targetLen, zoom = 1) {
 		const { minWidthVw, desktopMaxWidthVw } = this.#CONFIG;
 		const { gapPx, chromePx, vwPx } = this.#metrics(zoom);
@@ -129,6 +132,9 @@ export default class LegendLayout {
 		return 1;
 	}
 
+	/* ==========================================================================
+	   3. ОСНОВНОЙ РАСЧЁТ РАСКЛАДКИ И АДАПТИВНАЯ ПЕРЕСТРОЙКА
+	   ========================================================================== */
 	static compute(items, opts = {}) {
 		const count = items.length;
 		const zoom = opts.legendZoom ?? 1;
@@ -195,6 +201,9 @@ export default class LegendLayout {
 		return userPinnedCols ? target : this.resolveCols(target, count);
 	}
 
+	/* ==========================================================================
+	   4. ПОШАГОВАЯ ШИРИНА В РЕЖИМЕ СТРОКИ И ПОДГОНКА ГРАНИЦ DOM
+	   ========================================================================== */
 	static computeNextWidth(legendWrapper, legendList, currentWidthVw, dir) {
 		if (!legendWrapper || !legendList) return currentWidthVw;
 

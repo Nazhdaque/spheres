@@ -1,6 +1,18 @@
 /* ==========================================================================
-   МОДАЛЬНОЕ ОКНО СПРАВКИ (ОПТИЧЕСКОЕ СТЕКЛО + ГРАВИРОВКА + АДАПТИВНАЯ СЕТКА)
+   МОДАЛЬНОЕ ОКНО СПРАВКИ (ОПТИЧЕСКОЕ СТЕКЛО + СВЕТОВОЙ ПОРТАЛ IRIS PEEK)
    ========================================================================== */
+@property --iris-inner {
+	syntax: "<length-percentage>";
+	inherits: false;
+	initial-value: 150%;
+}
+
+@property --iris-outer {
+	syntax: "<length-percentage>";
+	inherits: false;
+	initial-value: 150%;
+}
+
 .help-modal {
 	--rad: var(--surface-rad);
 	--pad: 2.25rem;
@@ -8,6 +20,11 @@
 	--cols: 4;
 	--sheen-x: -20rem;
 	--sheen-y: -20rem;
+
+	--peek-x: 50%;
+	--peek-y: 50%;
+	--iris-inner: 150%;
+	--iris-outer: 150%;
 
 	position: relative;
 	margin: auto;
@@ -42,6 +59,21 @@
 		var(--glass-bg-elevated);
 	backdrop-filter: blur(26px) saturate(1.25);
 	box-shadow: var(--glass-shadow);
+
+	mask-image: radial-gradient(
+		circle at var(--peek-x) var(--peek-y),
+		#000 0%,
+		#000 var(--iris-inner),
+		transparent var(--iris-outer)
+	);
+	transition:
+		--iris-inner 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+		--iris-outer 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.help-modal[data-peek] {
+	--iris-inner: 2.4rem;
+	--iris-outer: 6.4rem;
 }
 
 .help-modal::before {
@@ -78,6 +110,12 @@
 .help-modal::backdrop {
 	background-color: oklch(0.06 0.015 278 / 0.58);
 	backdrop-filter: blur(6px);
+	opacity: 1;
+	transition: opacity 0.32s ease;
+}
+
+.help-modal[data-peek]::backdrop {
+	opacity: 0;
 }
 
 .help-modal:focus {
@@ -259,7 +297,7 @@
 	color: var(--accent-brass);
 }
 
-/* --- Секции горячих клавиш (адаптивный поток без жёсткого числа строк) --- */
+/* --- Секции горячих клавиш --- */
 .help-modal__section {
 	align-self: start;
 	display: grid;
@@ -312,7 +350,7 @@
 	color: var(--text-main);
 }
 
-/* --- Тактильные клавиши (латунная инкрустация на стекле) --- */
+/* --- Тактильные клавиши и интерактивные кнопки --- */
 .help-modal kbd {
 	display: inline-flex;
 	align-items: center;
@@ -331,6 +369,40 @@
 	font-size: 0.94em;
 	font-weight: 420;
 	line-height: 1.2;
+	user-select: none;
+}
+
+.help-modal kbd[data-mod] {
+	opacity: 0.74;
+}
+
+.help-modal kbd[data-action] {
+	cursor: pointer;
+	transition:
+		transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+		background-color 0.18s ease,
+		border-color 0.18s ease,
+		box-shadow 0.18s ease;
+}
+
+.help-modal__row:hover kbd[data-action] {
+	border-color: color-mix(in oklch, var(--accent-brass) 42%, transparent);
+	border-top-color: var(--accent-brass);
+	background-color: color-mix(in oklch, var(--accent-brass) 11%, transparent);
+}
+
+.help-modal kbd[data-action]:hover {
+	transform: translateY(-1px);
+	border-color: color-mix(in oklch, var(--accent-brass) 65%, transparent);
+	border-top-color: var(--accent-brass);
+	background-color: color-mix(in oklch, var(--accent-brass) 20%, transparent);
+	box-shadow:
+		0 2px 6px oklch(0 0 0 / 0.28),
+		inset 0 1px 0 oklch(1 0 0 / 0.24);
+}
+
+.help-modal kbd[data-action]:active {
+	transform: translateY(0.5px) scale(0.96);
 }
 
 /* --- Светлая студия: прозрачный студийный акрил --- */
@@ -383,6 +455,29 @@ body[data-theme="light"] .help-modal kbd {
 	border-top-color: var(--kbd-rim);
 	background-color: oklch(1 0 0 / 0.52);
 	box-shadow: 0 1px 1px oklch(0.22 0.04 278 / 0.05);
+}
+
+body[data-theme="light"] .help-modal__row:hover kbd[data-action] {
+	border-color: color-mix(in oklch, var(--accent-brass) 35%, transparent);
+	border-top-color: var(--accent-brass);
+	background-color: color-mix(
+		in oklch,
+		var(--accent-brass) 9%,
+		oklch(1 0 0 / 0.68)
+	);
+}
+
+body[data-theme="light"] .help-modal kbd[data-action]:hover {
+	border-color: color-mix(in oklch, var(--accent-brass) 45%, transparent);
+	border-top-color: var(--accent-brass);
+	background-color: color-mix(
+		in oklch,
+		var(--accent-brass) 12%,
+		oklch(1 0 0 / 0.78)
+	);
+	box-shadow:
+		0 2px 6px oklch(0.22 0.04 278 / 0.12),
+		inset 0 1px 0 oklch(1 0 0 / 0.65);
 }
 
 body[data-theme="light"] .help-modal__section h3 {

@@ -75,13 +75,13 @@ body[data-theme="neon"] .spheres[data-light="warm"] {
 
 body[data-theme="neon"] .spheres[data-light="cool"] {
 	--light-hue: 215;
-	--light-chroma: 0.26;
+	--light-chroma: 0.25;
 	--light-overlay-alpha: 0.1;
-	--light-rim-alpha: 0.56;
+	--light-rim-alpha: 0.52;
 	--rim-base-alpha: 0.54;
 	--spec-size-mult: 0.74;
 	--spec-tint: oklch(0.97 0.08 215);
-	--shade-depth: 0.18;
+	--shade-depth: 0.19;
 }
 
 .spheres > * {
@@ -182,7 +182,8 @@ body[data-theme="neon"] .spheres[data-light="cool"] {
 		var(--spec-tint) calc(56% * var(--effective-specular))
 	);
 	--c-reflex-calculated: oklch(
-		from var(--c-main) calc(l * (0.36 + 0.22 * var(--specular-opacity)))
+		from var(--c-main)
+			calc(l * (var(--shade-depth) + 0.05 * var(--specular-opacity)))
 			calc(c * 0.85) h
 	);
 	--c-rim-calculated: color-mix(
@@ -294,25 +295,25 @@ body[data-theme="neon"] .spheres[data-light="cool"] {
 					56%,
 				oklch(from var(--spec-tint) l c h / 0) 100%
 			),
-		/* Слой 5: Цветовой поток пресета света */
+		/* Слой 5: Цветовой поток пресета света (строго со стороны источника) */
 		radial-gradient(
 				circle at var(--light-x) var(--light-y),
-				oklch(0.75 var(--light-chroma) var(--light-hue) / 0) 0%,
+				oklch(
+						0.78 var(--light-chroma) var(--light-hue) /
+							calc(
+								var(--light-overlay-alpha) * 1.35 * var(--effective-specular)
+							)
+					)
+					0%,
 				oklch(
 						0.68 var(--light-chroma) var(--light-hue) /
-							calc(var(--light-overlay-alpha) * var(--effective-specular))
+							calc(
+								var(--light-overlay-alpha) * 0.75 * var(--effective-specular)
+							)
 					)
-					32%,
-				oklch(
-						0.58 var(--light-chroma) var(--light-hue) /
-							calc(var(--light-overlay-alpha) * 0.85)
-					)
-					68%,
-				oklch(
-						0.72 var(--light-chroma) var(--light-hue) /
-							calc(var(--light-rim-alpha) * var(--specular-opacity))
-					)
-					100%
+					38%,
+				oklch(0.58 var(--light-chroma) var(--light-hue) / 0) 78%,
+				oklch(0.58 var(--light-chroma) var(--light-hue) / 0) 100%
 			),
 		/* Слой 6: Глубокий базовый объём сферы и краевой рефлекс */
 		radial-gradient(

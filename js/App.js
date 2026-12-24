@@ -79,7 +79,9 @@ class App {
 		this.#media = new MediaController(UI_SELECTORS.logo);
 
 		this.#helpModal?.destroy();
-		this.#helpModal = new HelpModal();
+		this.#helpModal = new HelpModal("#help-modal", {
+			onAction: actionId => this.#view.shortcuts?.execute(actionId),
+		});
 
 		this.#tooltip?.destroy();
 		this.#tooltip = new TooltipController(this.#rootEl, {

@@ -1,29 +1,62 @@
+/* ==========================================================================
+   HELP MODAL — МОДАЛЬНОЕ ОКНО СПРАВКИ И СВЕТОВОЙ ПОРТАЛ (IRIS PEEK)
+   ========================================================================== */
 export default class HelpModal {
+	/* --- 1.1. Константы и приватные поля --- */
 	static #STORAGE_KEY = "spheres:help-seen";
+	static #PEEK_LEAVE_MS = 220;
+	static #PEEK_RADIUS_PX = 96;
+
+	static #CLOSING_ACTIONS = new Set([
+		"help:close",
+		"legend:title",
+		"canvas:resetAll",
+	]);
 
 	#dialog;
 	#closeBtn;
+	#onAction;
+	#leaveTimer = null;
+	#peekCenter = null;
 	#abortCtrl = new AbortController();
 
-	constructor(selector = "#help-modal") {
+	/* ==========================================================================
+	   1. ИНИЦИАЛИЗАЦИЯ И ЖИЗНЕННЫЙ ЦИКЛ
+	   ========================================================================== */
+	constructor(selector = "#help-modal", { onAction = null } = {}) {
 		this.#dialog = document.querySelector(selector);
 		if (!this.#dialog) return;
 
+		this.#onAction = onAction;
 		this.#closeBtn = this.#dialog.querySelector(".help-modal__close");
 		this.#bindEvents();
 	}
 
+	destroy() {
+		this.#exitPeek();
+		this.#abortCtrl.abort();
+		this.close();
+		this.#dialog = null;
+		this.#closeBtn = null;
+		this.#onAction = null;
+	}
+
+	/* ==========================================================================
+	   2. УПРАВЛЕНИЕ ОТКРЫТИЕМ И ОНБОРДИНГОМ
+	   ========================================================================== */
 	get isOpen() {
 		return Boolean(this.#dialog?.open);
 	}
 
 	open() {
 		if (!this.#dialog || this.#dialog.open) return;
+		this.#exitPeek();
 		this.#dialog.showModal();
 		this.#markAsSeen();
 	}
 
 	close() {
+		this.#exitPeek();
 		if (!this.#dialog?.open) return;
 		this.#dialog.close();
 	}
@@ -43,19 +76,65 @@ export default class HelpModal {
 		this.open();
 	}
 
-	destroy() {
-		this.#abortCtrl.abort();
-		this.close();
-		this.#dialog = null;
-		this.#closeBtn = null;
-	}
-
 	#markAsSeen() {
 		try {
 			localStorage.setItem(HelpModal.#STORAGE_KEY, "1");
 		} catch {}
 	}
 
+	/* ==========================================================================
+	   3. РЕЖИМ СВЕТОВОГО ПОРТАЛА (IRIS PEEK) ПРИ КЛИКЕ ПО КНОПКАМ
+	   ========================================================================== */
+	#enterPeek(kbdEl) {
+		if (!this.#dialog || this.#dialog.hasAttribute("data-peek")) return;
+
+		clearTimeout(this.#leaveTimer);
+		this.#leaveTimer = null;
+
+		const dt = kbdEl.closest("dt");
+		const actionBtns = dt
+			? Array.from(dt.querySelectorAll("kbd[data-action]"))
+			: [kbdEl];
+
+		let minLeft = Infinity;
+		let minTop = Infinity;
+		let maxRight = -Infinity;
+		let maxBottom = -Infinity;
+
+		for (const btn of actionBtns) {
+			const r = btn.getBoundingClientRect();
+			if (r.left < minLeft) minLeft = r.left;
+			if (r.top < minTop) minTop = r.top;
+			if (r.right > maxRight) maxRight = r.right;
+			if (r.bottom > maxBottom) maxBottom = r.bottom;
+		}
+
+		const cx = (minLeft + maxRight) / 2;
+		const cy = (minTop + maxBottom) / 2;
+		const dialogRect = this.#dialog.getBoundingClientRect();
+
+		this.#peekCenter = { x: cx, y: cy };
+		this.#dialog.style.setProperty(
+			"--peek-x",
+			`${Math.round(cx - dialogRect.left)}px`,
+		);
+		this.#dialog.style.setProperty(
+			"--peek-y",
+			`${Math.round(cy - dialogRect.top)}px`,
+		);
+		this.#dialog.setAttribute("data-peek", "");
+	}
+
+	#exitPeek() {
+		clearTimeout(this.#leaveTimer);
+		this.#leaveTimer = null;
+		this.#peekCenter = null;
+		this.#dialog?.removeAttribute("data-peek");
+	}
+
+	/* ==========================================================================
+	   4. ОБРАБОТЧИКИ СОБЫТИЙ МОДАЛЬНОГО ОКНА
+	   ========================================================================== */
 	#bindEvents() {
 		const { signal } = this.#abortCtrl;
 
@@ -66,7 +145,52 @@ export default class HelpModal {
 			e => {
 				if (e.target === this.#dialog) {
 					this.close();
+					return;
 				}
+
+				const actionBtn = e.target.closest("kbd[data-action]");
+				if (!actionBtn) return;
+
+				const actionId = actionBtn.dataset.action;
+				if (!actionId) return;
+
+				if (HelpModal.#CLOSING_ACTIONS.has(actionId)) {
+					this.close();
+					this.#onAction?.(actionId);
+					return;
+				}
+
+				this.#enterPeek(actionBtn);
+				this.#onAction?.(actionId);
+			},
+			{ signal },
+		);
+
+		this.#dialog.addEventListener(
+			"pointermove",
+			e => {
+				if (!this.#peekCenter) return;
+				const dist = Math.hypot(
+					e.clientX - this.#peekCenter.x,
+					e.clientY - this.#peekCenter.y,
+				);
+
+				if (dist <= HelpModal.#PEEK_RADIUS_PX) {
+					clearTimeout(this.#leaveTimer);
+					this.#leaveTimer = null;
+				} else if (this.#leaveTimer === null) {
+					this.#leaveTimer = setTimeout(() => {
+						this.#exitPeek();
+					}, HelpModal.#PEEK_LEAVE_MS);
+				}
+			},
+			{ passive: true, signal },
+		);
+
+		this.#dialog.addEventListener(
+			"close",
+			() => {
+				this.#exitPeek();
 			},
 			{ signal },
 		);

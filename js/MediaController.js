@@ -1,28 +1,47 @@
-import { clampStep } from "./settings.js";
+/* ==========================================================================
+   MEDIA CONTROLLER — УПРАВЛЕНИЕ ЛОГОТИПОМ И КАСТОМНЫМ ФОНОМ СЦЕНЫ
+   ========================================================================== */
+import { SETTING_RANGES, clampStep } from "./settings.js";
 
 export default class MediaController {
+	/* --- 1.1. Ограничения масштаба логотипа и яркости фона --- */
 	static #LIMITS = Object.freeze({
-		logoZoom: Object.freeze({ min: 0.4, max: 2.5, step: 0.1 }),
-		bgBrightness: Object.freeze({ min: 0.15, max: 1.6, step: 0.05 }),
+		logoZoom:
+			SETTING_RANGES.logoZoom ??
+			Object.freeze({ min: 0.4, max: 2.5, step: 0.1 }),
+		bgBrightness:
+			SETTING_RANGES.bgBrightness ??
+			Object.freeze({ min: 0.15, max: 1.6, step: 0.05 }),
 	});
 
 	#logoEl;
 	#defaultLogoSrc;
 	#logoUrl = null;
 	#bgUrl = null;
-	#theme = "dark";
+	#theme = "neon";
 
 	#logoVisible = true;
 	#logoZoom = 1;
 	#bgEnabled = false;
 	#bgBrightness = 1;
 
+	/* ==========================================================================
+	   1. ИНИЦИАЛИЗАЦИЯ И ЖИЗНЕННЫЙ ЦИКЛ
+	   ========================================================================== */
 	constructor(logoSelector = ".logo") {
 		this.#logoEl = document.querySelector(logoSelector);
 		this.#defaultLogoSrc = this.#logoEl?.getAttribute("src") ?? null;
 		this.#syncDOM();
 	}
 
+	destroy() {
+		this.reset();
+		this.#logoEl = null;
+	}
+
+	/* ==========================================================================
+	   2. ПУБЛИЧНОЕ API УПРАВЛЕНИЯ ТЕМОЙ, ЛОГОТИПОМ И ФОНОМ
+	   ========================================================================== */
 	setTheme(theme) {
 		this.#theme = theme === "light" ? "light" : "dark";
 		this.#syncDefaultLogoTheme();
@@ -100,11 +119,9 @@ export default class MediaController {
 		this.#syncDOM();
 	}
 
-	destroy() {
-		this.reset();
-		this.#logoEl = null;
-	}
-
+	/* ==========================================================================
+	   3. СИНХРОНИЗАЦИЯ DOM И УПРАВЛЕНИЕ OBJECT URL
+	   ========================================================================== */
 	#syncDefaultLogoTheme() {
 		if (!this.#logoEl || this.#logoUrl || !this.#defaultLogoSrc) return;
 

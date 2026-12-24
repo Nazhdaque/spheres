@@ -1,7 +1,17 @@
+/* ==========================================================================
+   COLOR CONVERTER — КОНВЕРТАЦИЯ И ПАРСИНГ ЦВЕТОВЫХ ПРОСТРАНСТВ (SRGB ↔ OKLCH)
+   ========================================================================== */
 export default class ColorConverter {
+	/* --- 1. Регулярные выражения форматов цвета --- */
 	static #HEX_PATTERN =
 		/^#?([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 
+	static #OKLCH_PATTERN =
+		/oklch\(\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*\/\s*([\d.]+))?\s*\)/i;
+
+	/* ==========================================================================
+	   2. КОНВЕРТАЦИЯ HEX → RGB → XYZ → OKLCH
+	   ========================================================================== */
 	static hexToRgb(hex) {
 		const match =
 			typeof hex === "string" && hex.trim().match(this.#HEX_PATTERN);
@@ -69,5 +79,27 @@ export default class ColorConverter {
 		const [r, g, b] = this.hexToRgb(hex);
 		const [x, y, z] = this.rgbToXyz(r, g, b);
 		return this.xyzToOklch(x, y, z);
+	}
+
+	/* ==========================================================================
+	   3. ПАРСИНГ И ФОРМАТИРОВАНИЕ CSS-СТРОК OKLCH
+	   ========================================================================== */
+	static parseOklch(oklchStr) {
+		if (typeof oklchStr !== "string") return null;
+		const match = oklchStr.match(this.#OKLCH_PATTERN);
+		if (!match) return null;
+
+		return {
+			l: parseFloat(match[1]),
+			c: parseFloat(match[2]),
+			h: parseFloat(match[3]),
+			alpha: match[4] !== undefined ? parseFloat(match[4]) : 1,
+		};
+	}
+
+	static formatOklch(l, c, h, alpha = 1) {
+		return alpha < 1
+			? `oklch(${l} ${c} ${h} / ${alpha})`
+			: `oklch(${l} ${c} ${h})`;
 	}
 }

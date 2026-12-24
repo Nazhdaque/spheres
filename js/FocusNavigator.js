@@ -1,10 +1,17 @@
+/* ==========================================================================
+   FOCUS NAVIGATOR — КЛАВИАТУРНАЯ НАВИГАЦИЯ ПО СФЕРАМ И ЛЕГЕНДЕ (WAI-ARIA)
+   ========================================================================== */
 class ElementNavigation {
+	/* --- 1.1. Приватные поля и состояние фокуса --- */
 	#container;
 	#itemsSelector;
 	#items = [];
 	#currentIdx = -1;
-	#abortCtrl = new AbortController();
+	#abortCtrl = null;
 
+	/* ==========================================================================
+	   1. ИНИЦИАЛИЗАЦИЯ И ЖИЗНЕННЫЙ ЦИКЛ
+	   ========================================================================== */
 	constructor(containerSelector, itemsSelector = null) {
 		const container = document.querySelector(containerSelector);
 		if (!container) return;
@@ -15,10 +22,28 @@ class ElementNavigation {
 
 		if (!this.#items.length) return;
 
+		this.#abortCtrl = new AbortController();
 		this.#initAttributes();
 		this.#initEvents();
 	}
 
+	destroy() {
+		this.#abortCtrl?.abort();
+		this.#abortCtrl = null;
+
+		this.#container?.removeAttribute("tabindex");
+		for (const item of this.#items) {
+			item.removeAttribute("tabindex");
+		}
+
+		this.#container = null;
+		this.#items = [];
+		this.#currentIdx = -1;
+	}
+
+	/* ==========================================================================
+	   2. ПУБЛИЧНОЕ API СИНХРОНИЗАЦИИ И ГЕТТЕРЫ
+	   ========================================================================== */
 	get container() {
 		return this.#container;
 	}
@@ -44,12 +69,9 @@ class ElementNavigation {
 		}
 	}
 
-	destroy() {
-		this.#abortCtrl.abort();
-		this.#container = null;
-		this.#items = [];
-	}
-
+	/* ==========================================================================
+	   3. УПРАВЛЕНИЕ АТРИБУТАМИ РОУМИНГ-ФОКУСА (ROVING TABINDEX)
+	   ========================================================================== */
 	onItemActivate(item) {
 		this.container?.setAttribute("tabindex", "-1");
 		item.setAttribute("tabindex", "0");
@@ -72,6 +94,9 @@ class ElementNavigation {
 		}
 	}
 
+	/* ==========================================================================
+	   4. ОБРАБОТКА КЛАВИАТУРЫ И ПЕРЕКЛЮЧЕНИЕ АКТИВНОГО ЭЛЕМЕНТА
+	   ========================================================================== */
 	#initEvents() {
 		const { signal } = this.#abortCtrl;
 		this.#container.addEventListener("keydown", e => this.#handleKeyDown(e), {
