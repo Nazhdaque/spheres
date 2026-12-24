@@ -421,48 +421,52 @@ export default class ShadowCanvas {
 		const chromaScale = isLightTheme ? 0.18 : 0.32;
 		const themeAlphaScale = isLightTheme ? 0.62 : 1;
 
-		/* --- 5.1. Вектор перспективной проекции и веера на плоскости стола --- */
+		/* --- 5.1. Вектор перспективной проекции на плоскости стола --- */
 		const sizeScale = Math.min(1, Math.pow(radius / 52, 0.72));
-		const rayX = (0.5 - lightX) * 3.1;
 		const depthDelta = floorLightY - 0.74;
 		const elevation = Math.max(0.28, Math.min(0.98, floorLightY));
-		const frontFade = Math.max(0.18, Math.min(1, (floorLightY - 0.26) * 2.3));
 
-		const lowSunStretch = 1 + Math.pow(1 - elevation, 1.4) * 1.35;
-		const backStretch = 1 + Math.max(0, depthDelta) * 1.55;
+		// Наверху веер спокойнее по горизонтали; при уходе назад сохраняем перспективное сужение
+		const highAngleDamp = 1 - Math.max(0, depthDelta) * 0.38;
+		const backAngleDamp = depthDelta < 0 ? 1 + depthDelta * 0.35 : 1;
+		const rayX = (0.5 - lightX) * 2.9 * highAngleDamp * backAngleDamp;
+
+		const lowSunStretch = 1 + Math.pow(1 - elevation, 1.35) * 1.35;
+		const backStretch = 1 + Math.abs(depthDelta) * 1.65;
 		const lengthMult = lowSunStretch * backStretch * (0.52 + 0.48 * sizeScale);
 
-		const tipOffsetX = rayX * radius * 1.55 * lengthMult;
-		const tipOffsetY = depthDelta * radius * 1.05 * (0.65 + 0.35 * sizeScale);
+		const tipOffsetX = rayX * radius * 1.5 * lengthMult;
+		const depthMult = depthDelta >= 0 ? 1.65 : 1.35;
+		const tipOffsetY =
+			depthDelta * radius * depthMult * (0.65 + 0.35 * sizeScale);
 
 		const spreadMult = 1 + liftFactor * 0.38;
-		const groundContact = 1 - liftFactor;
 
 		/* --- 5.2. Единый перспективный конус полутени вдоль луча --- */
-		const steps = 5;
-		const basePlumeAlpha = isLightTheme ? 0.42 : 0.68;
+		const steps = 6;
+		const basePlumeAlpha = isLightTheme ? 0.44 : 0.7;
 		const plumeAlpha =
 			(basePlumeAlpha - liftFactor * 0.22) *
-			(0.75 + 0.25 * elevation) *
-			frontFade *
+			(0.78 + 0.22 * elevation) *
 			themeAlphaScale;
 
-		const backSquash =
-			depthDelta < 0 ? Math.max(0.55, 1 + depthDelta * 1.1) : 1;
-		const baseLift = depthDelta < 0 ? depthDelta * radius * 0.16 : 0;
+		// В перспективе задняя часть стола чуть более сжата по вертикали, но тень не исчезает
+		const perspectiveSquash =
+			depthDelta < 0 ? Math.max(0.68, 1 + depthDelta * 0.55) : 1;
 
 		ctx.save();
 		for (let s = steps; s >= 1; s--) {
-			const t = s / steps;
-			const posT = Math.pow(t, 1.15);
+			const t = (s - 0.65) / steps;
+			const posT = Math.pow(Math.max(0, t), 1.15);
 
 			const cx = baseCenterX + tipOffsetX * posT;
-			const cy = floorY - radius * 0.015 + baseLift + tipOffsetY * posT;
+			const cy = floorY - radius * 0.015 + tipOffsetY * posT;
 
-			const rx = radius * (0.82 + t * 0.64 * lengthMult) * spreadMult;
-			const ry = rx * (0.24 + Math.max(0, depthDelta) * 0.08) * backSquash;
-			const falloff = Math.pow(1 - t, 1.15);
-			const stepAlpha = (plumeAlpha / steps) * 3.4 * (0.22 + 0.78 * falloff);
+			const rx = radius * (0.72 + posT * 0.68 * lengthMult) * spreadMult;
+			const ry =
+				rx * (0.21 + Math.max(0, depthDelta) * 0.08) * perspectiveSquash;
+			const falloff = Math.pow(1 - posT, 1.25);
+			const stepAlpha = (plumeAlpha / steps) * 3.5 * (0.16 + 0.84 * falloff);
 
 			if (stepAlpha <= 0.004) continue;
 
@@ -470,14 +474,19 @@ export default class ShadowCanvas {
 			ctx.translate(cx, cy);
 			ctx.scale(1, ry / Math.max(1, rx));
 
-			const grad = ctx.createRadialGradient(0, 0, rx * 0.05, 0, 0, rx);
+			const grad = ctx.createRadialGradient(0, 0, rx * 0.04, 0, 0, rx);
 			grad.addColorStop(
 				0,
-				this.#formatOklch(parsedColor, midL, stepAlpha, chromaScale),
+				this.#formatOklch(
+					parsedColor,
+					s === 1 ? coreL : midL,
+					stepAlpha,
+					chromaScale,
+				),
 			);
 			grad.addColorStop(
-				0.52,
-				this.#formatOklch(parsedColor, edgeL, stepAlpha * 0.48, chromaScale),
+				0.5,
+				this.#formatOklch(parsedColor, edgeL, stepAlpha * 0.45, chromaScale),
 			);
 			grad.addColorStop(
 				1,
@@ -491,46 +500,6 @@ export default class ShadowCanvas {
 			ctx.restore();
 		}
 		ctx.restore();
-
-		/* --- 5.3. Тонкая контактная линия касания шара со столом --- */
-		if (groundContact > 0.05) {
-			const contactRx = radius * 0.56;
-			const contactRy = Math.max(1.5, radius * 0.045);
-			const contactAlpha =
-				(isLightTheme ? 0.52 : 0.78) *
-				groundContact *
-				(0.45 + 0.55 * frontFade) *
-				themeAlphaScale;
-
-			ctx.save();
-			ctx.translate(baseCenterX, floorY - contactRy * 0.2);
-			ctx.scale(1, contactRy / Math.max(1, contactRx));
-
-			const contactGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, contactRx);
-			contactGrad.addColorStop(
-				0,
-				this.#formatOklch(parsedColor, coreL, contactAlpha, chromaScale * 0.6),
-			);
-			contactGrad.addColorStop(
-				0.55,
-				this.#formatOklch(
-					parsedColor,
-					midL,
-					contactAlpha * 0.3,
-					chromaScale * 0.6,
-				),
-			);
-			contactGrad.addColorStop(
-				1,
-				this.#formatOklch(parsedColor, edgeL, 0, chromaScale * 0.6),
-			);
-
-			ctx.fillStyle = contactGrad;
-			ctx.beginPath();
-			ctx.arc(0, 0, contactRx, 0, Math.PI * 2);
-			ctx.fill();
-			ctx.restore();
-		}
 	}
 
 	/* ==========================================================================

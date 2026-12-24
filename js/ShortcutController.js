@@ -3,9 +3,11 @@ import {
 	LIGHT_PRESETS,
 	SCALE_MODES,
 	SETTING_RANGES,
+	THEME_MODES,
 	clampStep,
 	isTypingTarget,
 } from "./settings.js";
+
 import { PALETTE_NAMES } from "./palettes.js";
 import LegendLayout from "./LegendLayout.js";
 
@@ -140,7 +142,8 @@ export default class ShortcutController {
 			),
 		);
 
-		const resolved = Math.min(maxScreenCols, Math.max(1, desiredCols));
+		const clamped = Math.min(maxScreenCols, Math.max(1, desiredCols));
+		const resolved = LegendLayout.resolveNonEmptyCols(clamped, count);
 
 		this.#settings.legendCols = resolved;
 		if (this.#layoutMeta) {
@@ -167,8 +170,23 @@ export default class ShortcutController {
 
 		const prevSetting = this.#settings.legendWidth;
 		const prevWidthPx = this.#legendWrapperEl.offsetWidth;
-		const nextWidth = this.#stepValue("legendWidth", dir);
 
+		if (this.#settings.legendMode === "flex") {
+			const nextFlexWidth = LegendLayout.computeNextWidth(
+				this.#legendWrapperEl,
+				this.#legendListEl,
+				prevSetting,
+				dir,
+			);
+			if (nextFlexWidth === prevSetting) return;
+
+			this.#settings.legendWidth = nextFlexWidth;
+			this.#legendWrapperEl.style.setProperty("--width", String(nextFlexWidth));
+			this.#callbacks.onLegendLayoutChange?.();
+			return;
+		}
+
+		const nextWidth = this.#stepValue("legendWidth", dir);
 		if (nextWidth === prevSetting) return;
 
 		this.#legendWrapperEl.style.setProperty("--width", String(nextWidth));
@@ -183,7 +201,7 @@ export default class ShortcutController {
 			return;
 		}
 
-		if (dir < 0 && this.#settings.legendMode === "block") {
+		if (dir < 0) {
 			const items = Array.from(this.#legendListEl.children);
 			const isOverflowing = items.some(
 				li => li.scrollWidth > li.clientWidth + 1,
@@ -274,7 +292,8 @@ export default class ShortcutController {
 		if (altKey) {
 			const altActions = {
 				KeyT: () => {
-					const next = this.#settings.theme === "light" ? "dark" : "light";
+					const idx = THEME_MODES.indexOf(this.#settings.theme);
+					const next = THEME_MODES[(idx + 1) % THEME_MODES.length];
 					this.#settings.theme = next;
 					this.#callbacks.onThemeChange?.(next);
 				},

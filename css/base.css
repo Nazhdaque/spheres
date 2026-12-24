@@ -49,9 +49,9 @@ body {
 	font-weight: 100;
 	background:
 		radial-gradient(
-			ellipse 88% 36% at 50% 62%,
+			ellipse 88% 38% at 50% 62%,
 			var(--bg-floor-glow) 0%,
-			transparent 74%
+			transparent 76%
 		),
 		radial-gradient(
 			circle at 50% 48%,
@@ -62,6 +62,20 @@ body {
 		var(--bg-color);
 	background-repeat: no-repeat;
 	background-attachment: fixed;
+	isolation: isolate;
+}
+
+/* Анти-бандинг дизеринг: разбивает 8-битные кольца радиального градиента фона */
+body::after {
+	content: "";
+	position: fixed;
+	inset: 0;
+	z-index: 0;
+	pointer-events: none;
+	opacity: 0.045;
+	mix-blend-mode: soft-light;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+	background-size: 160px 160px;
 }
 
 body[data-custom-bg] {
@@ -70,6 +84,8 @@ body[data-custom-bg] {
 }
 
 body[data-custom-bg]::before {
+	--dim-factor: max(0, calc(1 - var(--bg-brightness, 1)));
+
 	content: "";
 	position: fixed;
 	inset: 0;
@@ -79,7 +95,9 @@ body[data-custom-bg]::before {
 	background-size: cover;
 	background-position: center;
 	background-repeat: no-repeat;
-	filter: brightness(var(--bg-brightness, 1));
+	filter: brightness(var(--bg-brightness, 1))
+		contrast(calc(1 + var(--dim-factor) * 0.22))
+		saturate(calc(1 + var(--dim-factor) * 0.18));
 	transition: filter 0.2s ease;
 }
 

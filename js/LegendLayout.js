@@ -116,6 +116,19 @@ export default class LegendLayout {
 		return 1;
 	}
 
+	static resolveNonEmptyCols(desiredCols, count) {
+		if (count <= 1 || desiredCols <= 1) return 1;
+
+		let cols = Math.min(desiredCols, count);
+		while (cols > 1) {
+			const rows = Math.ceil(count / cols);
+			const lastColItems = count - rows * (cols - 1);
+			if (lastColItems > 0) return cols;
+			cols--;
+		}
+		return 1;
+	}
+
 	static compute(items, opts = {}) {
 		const count = items.length;
 		const zoom = opts.legendZoom ?? 1;
@@ -180,6 +193,67 @@ export default class LegendLayout {
 		const target = Math.min(maxCols, Math.max(1, desiredCols));
 
 		return userPinnedCols ? target : this.resolveCols(target, count);
+	}
+
+	static computeNextWidth(legendWrapper, legendList, currentWidthVw, dir) {
+		if (!legendWrapper || !legendList) return currentWidthVw;
+
+		const items = Array.from(legendList.children);
+		if (items.length <= 1) return currentWidthVw;
+
+		const isMobile = document.body.hasAttribute("data-mobile");
+		const maxVw = isMobile
+			? this.#CONFIG.mobileMaxWidthVw
+			: this.#CONFIG.desktopMaxWidthVw;
+		const minVw = this.#CONFIG.minWidthVw;
+		const vwPx =
+			document.documentElement.clientWidth || this.#CONFIG.defaultViewportPx;
+
+		const style = getComputedStyle(legendWrapper);
+		const zoom = parseFloat(style.zoom) || 1;
+		const chromeX =
+			(parseFloat(style.paddingLeft) || 0) +
+			(parseFloat(style.paddingRight) || 0);
+		const listStyle = getComputedStyle(legendList);
+		const colGapPx = parseFloat(listStyle.columnGap) || 0;
+
+		const listLeft = legendList.getBoundingClientRect().left;
+		let maxRight = listLeft;
+		let maxItemWidth = 0;
+
+		for (const el of items) {
+			const r = el.getBoundingClientRect();
+			if (r.right > maxRight) maxRight = r.right;
+			if (r.width > maxItemWidth) maxItemWidth = r.width;
+		}
+
+		const currentContentPx = (maxRight - listLeft) / zoom;
+
+		if (dir > 0) {
+			const firstBottom = items[0].getBoundingClientRect().bottom;
+			const wrappedItem = items.find(
+				el => el.getBoundingClientRect().top > firstBottom - 2,
+			);
+			if (!wrappedItem) return currentWidthVw;
+
+			const neededContentPx =
+				currentContentPx +
+				colGapPx +
+				wrappedItem.getBoundingClientRect().width / zoom;
+			const targetVw = Math.ceil(
+				(((neededContentPx + chromeX) * zoom) / vwPx) * 100,
+			);
+			return Math.min(maxVw, Math.max(currentWidthVw + 1, targetVw));
+		}
+
+		const minContentPx = maxItemWidth / zoom;
+		if (currentContentPx <= minContentPx + 2) return currentWidthVw;
+
+		const targetContentPx = Math.max(minContentPx, currentContentPx - 6);
+		const targetVw = Math.floor(
+			(((targetContentPx + chromeX) * zoom) / vwPx) * 100,
+		);
+		return Math.max(minVw, Math.min(currentWidthVw - 1, targetVw));
 	}
 
 	static fitBounds(legendWrapper) {

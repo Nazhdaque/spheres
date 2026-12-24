@@ -5,7 +5,7 @@
 	--lh: 1.25;
 	--size: 1em;
 	--rad: var(--surface-rad);
-	--row-gap: 0.5em;
+	--row-gap: 0.6em;
 	--sheen-x: -20rem;
 	--sheen-y: -20rem;
 	--edge-angle: calc(
@@ -181,7 +181,7 @@ body[data-mobile] .legend ul {
 }
 
 /* ==========================================================================
-   5. МАРКЕРЫ СТРОК (ЦВЕТНЫЕ ТОЧКИ)
+   5. МАРКЕРЫ СТРОК (ОБЪЁМНЫЕ КАБОШОНЫ С РЕФЛЕКСОМ)
    ========================================================================== */
 .legend li::before {
 	content: "";
@@ -189,8 +189,33 @@ body[data-mobile] .legend ul {
 	aspect-ratio: 1;
 	border-radius: 50%;
 	margin-top: calc((var(--lh) * 1em - var(--size)) / 1.66);
-	background-color: var(--c-main);
+	background:
+		radial-gradient(
+			circle at 34% 26%,
+			oklch(1 0 0 / 0.52) 0%,
+			oklch(1 0 0 / 0.14) 34%,
+			transparent 62%
+		),
+		radial-gradient(
+			circle at 65% 78%,
+			oklch(from var(--c-main) calc(min(0.92, l * 1.32)) c h / 0.35) 0%,
+			transparent 55%
+		),
+		var(--c-main);
+	box-shadow:
+		inset 0 1px 1.5px oklch(1 0 0 / 0.48),
+		inset 0 -1.5px 2.5px oklch(0 0 0 / 0.45),
+		0 1.5px 2px oklch(0 0 0 / 0.55),
+		0 2px 6px oklch(from var(--c-main) l c h / 0.36);
 	cursor: pointer;
+}
+
+body[data-theme="light"] .legend li::before {
+	box-shadow:
+		inset 0 1px 1.5px oklch(1 0 0 / 0.65),
+		inset 0 -1.5px 2px oklch(0 0 0 / 0.28),
+		0 1.5px 2px oklch(0.2 0.03 278 / 0.24),
+		0 2px 5px oklch(from var(--c-main) l c h / 0.22);
 }
 
 /* ==========================================================================
@@ -200,18 +225,22 @@ body[data-mobile] .legend ul {
 .legend li.sphere-active::before,
 .legend li.is-pinned::before,
 .legend li:focus-visible::before {
-	outline: 2px solid var(--c-main);
-	outline-offset: 3px;
-}
-
-.legend li:focus-visible {
-	outline: none;
-}
-
-.legend:focus-visible {
-	outline: none;
 	box-shadow:
-		var(--glass-shadow),
-		0 0 0 var(--focus-ring-offset) var(--ring-gap-color),
-		0 0 0 calc(var(--focus-ring-offset) + var(--focus-ring-width)) var(--accent);
+		inset 0 1px 1.5px oklch(1 0 0 / 0.48),
+		inset 0 -1.5px 2.5px oklch(0 0 0 / 0.45),
+		0 0 0 2.5px var(--ring-gap-color),
+		0 0 0 4.5px oklch(from var(--c-main) l c h / 0.85),
+		0 2px 8px oklch(from var(--c-main) l c h / 0.42);
+}
+
+body[data-theme="light"] .legend li:hover::before,
+body[data-theme="light"] .legend li.sphere-active::before,
+body[data-theme="light"] .legend li.is-pinned::before,
+body[data-theme="light"] .legend li:focus-visible::before {
+	box-shadow:
+		inset 0 1px 1.5px oklch(1 0 0 / 0.65),
+		inset 0 -1.5px 2px oklch(0 0 0 / 0.28),
+		0 0 0 2.5px var(--ring-gap-color),
+		0 0 0 4.5px oklch(from var(--c-main) l c h / 0.85),
+		0 2px 6px oklch(from var(--c-main) l c h / 0.26);
 }

@@ -3,8 +3,8 @@
  * @typedef {'block' | 'flex'} LegendMode
  * @typedef {'area' | 'log' | 'linear'} ScaleMode
  * @typedef {'none' | 'asc' | 'desc'} SortMode
- * @typedef {'studio' | 'warm' | 'cool' | 'sunset'} LightPreset
- * @typedef {'dark' | 'light'} ThemeMode
+ * @typedef {'studio' | 'warm' | 'cool'} LightPreset
+ * @typedef {'dark' | 'light' | 'neon'} ThemeMode
  *
  * @typedef {Object} SpheresSettings
  * @property {string} dataUrl
@@ -41,12 +41,79 @@ export const SCALE_MODES = Object.freeze(["area", "log", "linear"]);
 
 export const SORT_MODES = Object.freeze(["none", "asc", "desc"]);
 
-export const LIGHT_PRESETS = Object.freeze([
-	"studio",
-	"warm",
-	"cool",
-	"sunset",
-]);
+export const LIGHT_PRESETS = Object.freeze(["studio", "warm", "cool"]);
+
+export const THEME_MODES = Object.freeze(["dark", "light", "neon"]);
+
+export const UI_SELECTORS = Object.freeze({
+	spheres: ".spheres",
+	legend: ".legend",
+	legendTitle: ".legend h1",
+	logo: ".logo",
+});
+
+export const UI_CLASSES = Object.freeze({
+	pinned: "is-pinned",
+	activeSphere: "legend-active",
+	activeLegend: "sphere-active",
+});
+
+export const LIGHT_TOASTS = Object.freeze({
+	studio: {
+		label: "Свет",
+		value: "Студийный",
+		color: "oklch(0.92 0.015 260)",
+	},
+	warm: { label: "Свет", value: "Тёплый", color: "oklch(0.82 0.12 76)" },
+	cool: { label: "Свет", value: "Холодный", color: "oklch(0.78 0.12 224)" },
+});
+
+export const PALETTE_TOASTS = Object.freeze({
+	studio: {
+		label: "Палитра",
+		value: "Студийная",
+		color: "oklch(0.56 0.1 278)",
+	},
+	author: {
+		label: "Палитра",
+		value: "Авторская",
+		color: "oklch(0.55 0.18 290)",
+	},
+	tailwind: {
+		label: "Палитра",
+		value: "Tailwind",
+		color: "oklch(0.69 0.17 162)",
+	},
+	pastel: {
+		label: "Палитра",
+		value: "Пастель",
+		color: "oklch(0.84 0.11 345)",
+	},
+	"okabe-ito": {
+		label: "Палитра",
+		value: "Okabe–Ito",
+		color: "oklch(0.76 0.17 72)",
+	},
+	nord: { label: "Палитра", value: "Nord", color: "oklch(0.76 0.08 212)" },
+});
+
+export const THEME_TOASTS = Object.freeze({
+	dark: {
+		label: "",
+		value: "Тёмная студия",
+		color: "oklch(0.56 0.1 278)",
+	},
+	light: {
+		label: "",
+		value: "Светлая студия",
+		color: "oklch(0.68 0.1 85)",
+	},
+	neon: {
+		label: "",
+		value: "Неон",
+		color: "oklch(0.74 0.15 295)",
+	},
+});
 
 export const SETTING_RANGES = Object.freeze({
 	overlapRatio: Object.freeze({ min: -1.5, max: 0.85, step: 0.05 }),
@@ -77,7 +144,7 @@ export const isTypingTarget = target => {
 export const settings = Object.freeze({
 	dataUrl: "data.tsv",
 	title: "",
-	theme: "dark",
+	theme: "neon",
 	scale: "area",
 	sort: "none",
 	light: "studio",

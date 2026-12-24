@@ -1,5 +1,15 @@
 import "../css/style.css";
-import { settings, nextPaint, SORT_MODES } from "./settings.js";
+import {
+	settings,
+	nextPaint,
+	SORT_MODES,
+	UI_SELECTORS,
+	UI_CLASSES,
+	LIGHT_TOASTS,
+	PALETTE_TOASTS,
+	THEME_TOASTS,
+	THEME_MODES,
+} from "./settings.js";
 import { ParseError } from "./DataParser.js";
 import ColorConverter from "./ColorConverter.js";
 import { getPaletteColor } from "./palettes.js";
@@ -17,72 +27,6 @@ import ShortcutController from "./ShortcutController.js";
 import { SpheresNavigation, LegendNavigation } from "./FocusNavigator.js";
 
 class App {
-	static #SELECTORS = Object.freeze({
-		spheres: ".spheres",
-		legend: ".legend",
-		legendTitle: ".legend h1",
-		logo: ".logo",
-	});
-
-	static #CLASSES = Object.freeze({
-		pinned: "is-pinned",
-		activeSphere: "legend-active",
-		activeLegend: "sphere-active",
-	});
-
-	static #LIGHT_TOASTS = Object.freeze({
-		studio: {
-			label: "Свет",
-			value: "Студийный",
-			color: "oklch(0.92 0.015 260)",
-		},
-		warm: { label: "Свет", value: "Тёплый", color: "oklch(0.84 0.14 76)" },
-		cool: { label: "Свет", value: "Холодный", color: "oklch(0.82 0.13 228)" },
-		sunset: { label: "Свет", value: "Закатный", color: "oklch(0.78 0.16 350)" },
-	});
-
-	static #PALETTE_TOASTS = Object.freeze({
-		studio: {
-			label: "Палитра",
-			value: "Студийная",
-			color: "oklch(0.68 0.09 278)",
-		},
-		author: {
-			label: "Палитра",
-			value: "Авторская",
-			color: "oklch(0.55 0.18 290)",
-		},
-		tailwind: {
-			label: "Палитра",
-			value: "Tailwind",
-			color: "oklch(0.69 0.17 162)",
-		},
-		pastel: {
-			label: "Палитра",
-			value: "Пастель",
-			color: "oklch(0.84 0.11 345)",
-		},
-		"okabe-ito": {
-			label: "Палитра",
-			value: "Okabe–Ito",
-			color: "oklch(0.76 0.17 72)",
-		},
-		nord: { label: "Палитра", value: "Nord", color: "oklch(0.76 0.08 212)" },
-	});
-
-	static #THEME_TOASTS = Object.freeze({
-		dark: {
-			label: "",
-			value: "Тёмная студия",
-			color: "oklch(0.6 0.08 282)",
-		},
-		light: {
-			label: "",
-			value: "Светлая студия",
-			color: "oklch(0.76 0.09 82)",
-		},
-	});
-
 	#rootEl;
 	#baseSettings;
 	#state = null;
@@ -132,7 +76,7 @@ class App {
 		const { signal } = this.#appAbortCtrl;
 
 		this.#media?.destroy();
-		this.#media = new MediaController(App.#SELECTORS.logo);
+		this.#media = new MediaController(UI_SELECTORS.logo);
 
 		this.#helpModal?.destroy();
 		this.#helpModal = new HelpModal();
@@ -274,9 +218,9 @@ class App {
 
 		this.#view = {
 			scale: new ScaleManager(this.#dom.spheres, rendered.legendItems),
-			lumen: new Lumen(this.#dom.spheres, { ease: 0.08 }),
-			spheresNav: new SpheresNavigation(App.#SELECTORS.spheres),
-			legendNav: new LegendNavigation(App.#SELECTORS.legend),
+			lumen: new Lumen(this.#dom.spheres, { ease: 0.11 }),
+			spheresNav: new SpheresNavigation(UI_SELECTORS.spheres),
+			legendNav: new LegendNavigation(UI_SELECTORS.legend),
 			shortcuts: new ShortcutController({
 				spheresEl: this.#dom.spheres,
 				legendWrapperEl: this.#dom.legend,
@@ -436,12 +380,12 @@ class App {
 	}
 
 	#applyTheme(theme = "dark", { toast = false } = {}) {
-		const resolved = theme === "light" ? "light" : "dark";
+		const resolved = THEME_MODES.includes(theme) ? theme : "dark";
 		document.body.dataset.theme = resolved;
-		this.#media?.setTheme(resolved);
+		this.#media?.setTheme(resolved === "light" ? "light" : "dark");
 
 		if (toast) {
-			const info = App.#THEME_TOASTS[resolved];
+			const info = THEME_TOASTS[resolved];
 			if (info) {
 				this.#tooltip?.showToast(info.label, info.value, info.color);
 			}
@@ -449,14 +393,14 @@ class App {
 	}
 
 	#showLightToast(lightName) {
-		const info = App.#LIGHT_TOASTS[lightName];
+		const info = LIGHT_TOASTS[lightName];
 		if (info) {
 			this.#tooltip?.showToast(info.label, info.value, info.color);
 		}
 	}
 
 	#showPaletteToast(paletteName) {
-		const info = App.#PALETTE_TOASTS[paletteName];
+		const info = PALETTE_TOASTS[paletteName];
 		if (info) {
 			this.#tooltip?.showToast(info.label, info.value, info.color);
 		}
@@ -555,7 +499,7 @@ class App {
 		if (deltas.size > 0) {
 			container.setAttribute("data-no-transition", "");
 			for (const [el, dx] of deltas) {
-				const isRaised = el.classList.contains(App.#CLASSES.pinned);
+				const isRaised = el.classList.contains(UI_CLASSES.pinned);
 				el.style.transform = isRaised
 					? `translate3d(${dx}px, var(--jump-height), 0) scale(var(--scale-factor), var(--scale-factor))`
 					: `translate3d(${dx}px, 0, 0) scale(1, 1)`;
@@ -575,7 +519,7 @@ class App {
 	#setHoverPair(pair) {
 		if (this.#hoveredPair === pair) return;
 
-		const { activeSphere, activeLegend } = App.#CLASSES;
+		const { activeSphere, activeLegend } = UI_CLASSES;
 		this.#hoveredPair?.sphere?.classList.remove(activeSphere);
 		this.#hoveredPair?.legend?.classList.remove(activeLegend);
 
@@ -590,7 +534,7 @@ class App {
 	}
 
 	#clearAllPins() {
-		const { pinned } = App.#CLASSES;
+		const { pinned } = UI_CLASSES;
 		for (const el of this.#rootEl.querySelectorAll(`.${pinned}`)) {
 			el.classList.remove(pinned);
 		}
@@ -686,13 +630,13 @@ class App {
 		this.#rootEl.addEventListener(
 			"click",
 			e => {
-				if (e.target.closest(App.#SELECTORS.legendTitle)) {
+				if (e.target.closest(UI_SELECTORS.legendTitle)) {
 					this.#startTitleEdit();
 					return;
 				}
 				const pair = this.#view.scale?.getPair(e.target);
 				if (pair) {
-					const { pinned } = App.#CLASSES;
+					const { pinned } = UI_CLASSES;
 					pair.sphere?.classList.toggle(pinned);
 					pair.legend?.classList.toggle(pinned);
 				}

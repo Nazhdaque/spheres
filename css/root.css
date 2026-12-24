@@ -1,36 +1,37 @@
 :root {
 	/* --- 1. Сцена и студийная циклорама (Тёмная студия) --- */
-	--bg-color: #13141a;
-	--bg-vignette-edge: oklch(0.085 0.016 278 / 0.98);
-	--dimmed-glow-center: oklch(0.245 0.026 272);
-	--dimmed-glow-edge: oklch(0.155 0.02 276);
-	--bg-floor-glow: oklch(0.275 0.024 268 / 0.42);
-	--calculated-radius: 78%;
+	--bg-color: #111318;
+	--bg-vignette-edge: oklch(0.085 0.014 260 / 0.98);
+	--dimmed-glow-center: oklch(0.265 0.026 258);
+	--dimmed-glow-edge: oklch(0.155 0.018 260);
+	--bg-floor-glow: oklch(0.3 0.024 256 / 0.46);
+	--calculated-radius: 76%;
 
-	/* --- 2. Единое оптическое стекло (Шлифованный дымчатый обсидиан) --- */
-	--glass-bg: oklch(0.16 0.018 274 / 0.54);
-	--glass-bg-elevated: oklch(0.14 0.018 274 / 0.8);
-	--glass-edge-hi: oklch(1 0 0 / 0.34);
-	--glass-edge-mid: oklch(1 0 0 / 0.12);
+	/* --- 2. Единое оптическое стекло (Дымчатый обсидиан + фаска матовой латуни) --- */
+	--glass-bg: oklch(0.165 0.022 274 / 0.52);
+	--glass-bg-elevated: oklch(0.145 0.022 274 / 0.78);
+	--glass-edge-hi: oklch(0.86 0.055 82 / 0.36);
+	--glass-edge-mid: oklch(1 0 0 / 0.11);
 	--glass-edge-lo: oklch(0 0 0 / 0.42);
-	--glass-sheen-soft: oklch(1 0 0 / 0.055);
-	--glass-sheen-spark: oklch(1 0 0 / 0.09);
+	--glass-sheen-soft: oklch(0.98 0.012 82 / 0.06);
+	--glass-sheen-spark: oklch(0.98 0.018 82 / 0.095);
 	--glass-shadow:
 		0 24px 48px -12px oklch(0 0 0 / 0.62), 0 2px 8px -1px oklch(0 0 0 / 0.34);
 
-	--surface-divider: 0.11em dotted oklch(1 0 0 / 0.22);
 	--surface-rad: 2em;
 	--edge-inset: 2rem;
 
-	/* --- 3. Типографика и системные акценты (Стеклянный монохром) --- */
-	--text-main: oklch(0.93 0.008 270 / 0.94);
-	--text-muted: oklch(0.93 0.008 270 / 0.62);
-	--accent: oklch(1 0 0 / 0.65);
-	--ring-gap-color: oklch(0.14 0.018 274 / 0.68);
-	--toast-tone: oklch(0.6 0.075 280);
-	--selection-bg: oklch(1 0 0 / 0.18);
-	--scrollbar-thumb: oklch(1 0 0 / 0.22);
-	--scrollbar-thumb-hover: oklch(1 0 0 / 0.42);
+	/* --- 3. Типографика и системные акценты (Приглушённая латунь) --- */
+	--text-main: oklch(0.93 0.01 270 / 0.94);
+	--text-muted: oklch(0.93 0.01 270 / 0.62);
+	--accent: oklch(0.78 0.06 82 / 0.78);
+	--accent-brass: oklch(0.76 0.055 82);
+	--kbd-rim: oklch(0.84 0.055 82 / 0.36);
+	--ring-gap-color: oklch(0.14 0.018 274 / 0.46);
+	--toast-tone: oklch(0.34 0.038 274);
+	--selection-bg: oklch(0.78 0.06 82 / 0.24);
+	--scrollbar-thumb: oklch(0.78 0.04 82 / 0.24);
+	--scrollbar-thumb-hover: oklch(0.78 0.05 82 / 0.44);
 
 	--focus-ring-width: 3.5px;
 	--focus-ring-offset: 5.5px;
@@ -38,33 +39,66 @@
 
 body[data-theme="light"] {
 	/* --- 1. Сцена и студийная циклорама (Светлая студия) --- */
-	--bg-color: #dce0ec;
-	--bg-vignette-edge: oklch(0.81 0.034 278 / 0.96);
-	--dimmed-glow-center: oklch(0.975 0.014 82);
-	--dimmed-glow-edge: oklch(0.89 0.024 278);
-	--bg-floor-glow: oklch(0.99 0.008 82 / 0.55);
+	--bg-color: #d6dbe9;
+	--bg-vignette-edge: oklch(0.79 0.042 276 / 0.96);
+	--dimmed-glow-center: oklch(0.985 0.016 82);
+	--dimmed-glow-edge: oklch(0.865 0.032 274);
+	--bg-floor-glow: oklch(0.995 0.01 82 / 0.65);
 
-	/* --- 2. Единое оптическое стекло (Прозрачный студийный акрил) --- */
+	/* --- 2. Единое оптическое стекло (Прозрачный акрил + хрустально-белая фаска) --- */
 	--glass-bg: oklch(1 0 0 / 0.18);
-	--glass-bg-elevated: oklch(0.96 0.012 276 / 0.64);
+	--glass-bg-elevated: oklch(0.96 0.014 276 / 0.64);
 	--glass-edge-hi: oklch(1 0 0 / 0.95);
-	--glass-edge-mid: oklch(0.35 0.03 276 / 0.16);
-	--glass-edge-lo: oklch(0.24 0.04 278 / 0.22);
+	--glass-edge-mid: oklch(0.35 0.035 276 / 0.15);
+	--glass-edge-lo: oklch(0.24 0.045 278 / 0.2);
 	--glass-sheen-soft: oklch(1 0 0 / 0.22);
 	--glass-sheen-spark: oklch(1 0 0 / 0.36);
 	--glass-shadow:
-		0 20px 44px -12px oklch(0.22 0.04 278 / 0.15),
-		0 2px 8px -1px oklch(0.22 0.04 278 / 0.06);
+		0 20px 44px -12px oklch(0.22 0.045 278 / 0.16),
+		0 2px 8px -1px oklch(0.22 0.045 278 / 0.07);
 
-	--surface-divider: 0.11em dotted oklch(0.25 0.04 278 / 0.26);
+	/* --- 3. Типографика и системные акценты (Единая тёмная латунь) --- */
+	--text-main: oklch(0.2 0.035 278 / 0.94);
+	--text-muted: oklch(0.24 0.035 278 / 0.62);
+	--accent: oklch(0.55 0.08 80 / 0.78);
+	--accent-brass: oklch(0.55 0.08 80);
+	--kbd-rim: oklch(0.55 0.08 80 / 0.42);
+	--ring-gap-color: oklch(0.95 0.012 276 / 0.48);
+	--toast-tone: oklch(0.55 0.08 80);
+	--selection-bg: oklch(0.55 0.08 80 / 0.18);
+	--scrollbar-thumb: oklch(0.55 0.055 80 / 0.26);
+	--scrollbar-thumb-hover: oklch(0.55 0.07 80 / 0.46);
+}
 
-	/* --- 3. Типографика и системные акценты (Стеклянный графит) --- */
-	--text-main: oklch(0.2 0.032 278 / 0.94);
-	--text-muted: oklch(0.24 0.032 278 / 0.62);
-	--accent: oklch(0.25 0.04 278 / 0.48);
-	--ring-gap-color: oklch(0.95 0.012 276 / 0.72);
-	--toast-tone: oklch(0.75 0.085 82);
-	--selection-bg: oklch(0.25 0.04 278 / 0.16);
-	--scrollbar-thumb: oklch(0.25 0.04 278 / 0.22);
-	--scrollbar-thumb-hover: oklch(0.25 0.04 278 / 0.42);
+body[data-theme="neon"] {
+	/* --- 1. Сцена и циклорама (Глубокий ультрафиолетовый графит, если нет картинки) --- */
+	--bg-color: #0e0c18;
+	--bg-vignette-edge: oklch(0.07 0.03 292 / 0.98);
+	--dimmed-glow-center: oklch(0.24 0.065 292);
+	--dimmed-glow-edge: oklch(0.13 0.04 288);
+	--bg-floor-glow: oklch(0.28 0.075 288 / 0.45);
+
+	/* --- 2. Единое оптическое стекло (Аметистовый обсидиан + световая грань) --- */
+	--glass-bg: oklch(0.15 0.042 288 / 0.56);
+	--glass-bg-elevated: oklch(0.13 0.04 288 / 0.8);
+	--glass-edge-hi: oklch(0.84 0.13 295 / 0.48);
+	--glass-edge-mid: oklch(0.75 0.08 280 / 0.16);
+	--glass-edge-lo: oklch(0.06 0.03 288 / 0.52);
+	--glass-sheen-soft: oklch(0.76 0.16 292 / 0.09);
+	--glass-sheen-spark: oklch(0.84 0.18 288 / 0.16);
+	--glass-shadow:
+		0 24px 48px -12px oklch(0.04 0.03 288 / 0.72),
+		0 0 24px -4px oklch(0.65 0.16 295 / 0.12);
+
+	/* --- 3. Типографика и системные акценты (Светящийся аметист) --- */
+	--text-main: oklch(0.94 0.015 285 / 0.95);
+	--text-muted: oklch(0.88 0.025 285 / 0.64);
+	--accent: oklch(0.78 0.14 295 / 0.82);
+	--accent-brass: oklch(0.82 0.125 295);
+	--kbd-rim: oklch(0.84 0.13 295 / 0.44);
+	--ring-gap-color: oklch(0.12 0.035 288 / 0.52);
+	--toast-tone: oklch(0.72 0.15 295);
+	--selection-bg: oklch(0.76 0.14 295 / 0.28);
+	--scrollbar-thumb: oklch(0.78 0.11 295 / 0.28);
+	--scrollbar-thumb-hover: oklch(0.82 0.13 295 / 0.48);
 }
