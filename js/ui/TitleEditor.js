@@ -1,4 +1,4 @@
-import DomRenderer from "./DomRenderer.js";
+import DomRenderer from "../scene/DomRenderer.js";
 
 export default class TitleEditor {
 	#abortCtrl = null;

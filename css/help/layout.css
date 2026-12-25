@@ -1,0 +1,251 @@
+/* ==========================================================================
+   HELP / LAYOUT — СЕТКА, ЗАГОЛОВКИ, СПИСКИ И АДАПТИВНЫЕ БРЕЙКПОИНТЫ
+   ========================================================================== */
+.help-modal__grid {
+	grid-area: 1 / 1;
+	display: grid;
+	grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+	gap: 1.75rem 2.75rem;
+	margin-block: var(--pad);
+	padding: 0.25rem var(--pad) var(--fade);
+	max-height: calc(92dvh - var(--pad) * 2);
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	mask-image: linear-gradient(
+		to bottom,
+		transparent 0,
+		black 0.5rem,
+		black calc(100% - var(--fade)),
+		transparent 100%
+	);
+}
+
+.help-modal__intro {
+	grid-column: span min(2, var(--cols));
+	grid-row: span 2;
+	display: grid;
+	grid-template-rows: subgrid;
+}
+
+.help-modal__header {
+	position: relative;
+	align-self: end;
+	padding-bottom: 0.85em;
+	margin-bottom: -0.25rem;
+}
+
+.help-modal__header::after {
+	content: "";
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	height: 1px;
+	background:
+		radial-gradient(
+			7rem circle at var(--el-sheen-x, -20rem)
+				calc(var(--el-sheen-y, -20rem) - 2.2rem),
+			var(--glass-edge-hi) 0%,
+			transparent 78%
+		),
+		linear-gradient(
+			90deg,
+			var(--glass-edge-hi) 0%,
+			var(--glass-edge-mid) 58%,
+			transparent 100%
+		);
+}
+
+.help-modal__header--second {
+	padding-right: 9.5rem;
+}
+
+.help-modal__header--full {
+	grid-column: 1 / -1;
+	margin-top: 0.45rem;
+	margin-bottom: -0.35rem;
+}
+
+.help-modal__header h2 {
+	font-size: 1.12em;
+	font-weight: 450;
+	letter-spacing: -0.01em;
+}
+
+/* --- Списки введения и быстрого старта --- */
+.help-modal__bullets {
+	display: grid;
+	gap: 0.55em;
+	font-size: 0.92em;
+	line-height: 1.48;
+}
+
+.help-modal__bullets li {
+	position: relative;
+	padding-left: 1.15em;
+}
+
+.help-modal__bullets li::before {
+	content: "";
+	display: inline-block;
+	width: 0.34em;
+	height: 0.34em;
+	margin-left: -1.15em;
+	margin-right: 0.81em;
+	vertical-align: 0.18em;
+	border-radius: 50%;
+	background-color: color-mix(in oklch, var(--accent-brass) 68%, transparent);
+	transition:
+		background-color 0.2s ease,
+		box-shadow 0.2s ease;
+}
+
+.help-modal__bullets li:hover::before {
+	background-color: var(--accent-brass);
+	box-shadow: 0 0 6px color-mix(in oklch, var(--accent-brass) 52%, transparent);
+}
+
+.help-modal__key-line {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.3em;
+	margin-top: 0.25em;
+	font-size: 0.94em;
+}
+
+.help-modal__bullets a {
+	color: var(--text-main);
+	font-weight: 380;
+	text-decoration: underline;
+	text-decoration-color: var(--glass-edge-hi);
+	text-underline-offset: 0.26em;
+	transition: opacity 0.2s ease;
+}
+
+.help-modal__bullets a:hover,
+.help-modal__bullets a:focus-visible {
+	outline: none;
+	opacity: 0.72;
+}
+
+/* --- Секции и строки горячих клавиш --- */
+.help-modal__section {
+	align-self: start;
+	display: grid;
+	gap: 0.65rem;
+}
+
+.help-modal__section h3 {
+	font-size: 0.92em;
+	font-weight: 450;
+	letter-spacing: 0.02em;
+	color: var(--accent-brass);
+}
+
+.help-modal__list {
+	display: grid;
+}
+
+.help-modal__row {
+	position: relative;
+	display: grid;
+	grid-template-columns: minmax(52%, 1fr) auto;
+	align-items: center;
+	gap: 0.35rem 0.75rem;
+	min-height: 2.35rem;
+	padding-block: 0.42rem;
+}
+
+.help-modal__row:not(:last-child)::after {
+	content: "";
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	height: 1px;
+	pointer-events: none;
+	background:
+		radial-gradient(
+			6rem circle at var(--el-sheen-x, -20rem)
+				calc(var(--el-sheen-y, -20rem) - 2.35rem),
+			var(--glass-edge-hi) 0%,
+			transparent 76%
+		),
+		oklch(1 0 0 / 0.055);
+}
+
+.help-modal__row dt {
+	grid-column: 2;
+	grid-row: 1;
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	align-items: center;
+	gap: 0.22rem;
+	font-size: 0.78em;
+	color: var(--text-muted);
+	text-align: right;
+}
+
+.help-modal__row dd {
+	grid-column: 1;
+	grid-row: 1;
+	font-size: 0.9em;
+	line-height: 1.32;
+	color: var(--text-main);
+}
+
+/* --- Светлая студия (линии и заголовки) --- */
+body[data-theme="light"] .help-modal__header::after {
+	background:
+		radial-gradient(
+			7rem circle at var(--el-sheen-x, -20rem)
+				calc(var(--el-sheen-y, -20rem) - 2.2rem),
+			var(--glass-edge-hi) 0%,
+			transparent 78%
+		),
+		linear-gradient(
+			90deg,
+			oklch(0.25 0.04 278 / 0.14) 0%,
+			oklch(0.25 0.04 278 / 0.08) 58%,
+			transparent 100%
+		);
+}
+
+body[data-theme="light"] .help-modal__row:not(:last-child)::after {
+	background:
+		radial-gradient(
+			6rem circle at var(--el-sheen-x, -20rem)
+				calc(var(--el-sheen-y, -20rem) - 2.35rem),
+			var(--glass-edge-hi) 0%,
+			transparent 76%
+		),
+		oklch(0.25 0.04 278 / 0.08);
+}
+
+body[data-theme="light"] .help-modal__section h3 {
+	color: var(--text-main);
+}
+
+/* |||||||||| |||||||||| md */
+@media (width <= 1140px) {
+	.help-modal {
+		--cols: 2;
+	}
+
+	.help-modal__header--first {
+		padding-right: 9.5rem;
+	}
+
+	.help-modal__header--second {
+		padding-right: 0;
+	}
+}
+
+/* |||||||||| |||||||||| sm */
+@media (width <= 640px) {
+	.help-modal {
+		--cols: 1;
+	}
+}

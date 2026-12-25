@@ -1,0 +1,105 @@
+/* ==========================================================================
+   HELP / KEYS — ТАКТИЛЬНЫЕ КЛАВИШИ, ПЛАШКИ КОДА И ИНТЕРАКТИВНЫЕ СОСТОЯНИЯ
+   ========================================================================== */
+.help-modal__bullets code,
+.help-modal kbd {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: 0.45em;
+	background-color: oklch(1 0 0 / 0.065);
+	background-clip: padding-box;
+	box-shadow: 0 1px 0 var(--glass-edge-lo);
+	color: var(--accent-brass);
+	font-family: inherit;
+	font-weight: 420;
+	line-height: 1.2;
+}
+
+.help-modal__bullets code {
+	padding: 0.16em 0.48em;
+	font-size: 0.84em;
+}
+
+.help-modal kbd {
+	min-width: 1.65em;
+	padding: 0.18em 0.5em;
+	font-size: 0.94em;
+	user-select: none;
+}
+
+.help-modal__bullets kbd {
+	font-size: 0.84em;
+}
+
+.help-modal kbd::before {
+	--micro-rim-radius: 4rem;
+}
+
+.help-modal kbd[data-mod] {
+	opacity: 0.68;
+}
+
+.help-modal kbd[data-action] {
+	cursor: pointer;
+	transition:
+		transform 0.14s ease,
+		background-color 0.18s ease,
+		box-shadow 0.18s ease;
+}
+
+/* Двухступенчатая подсветка подложки: строка -> клавиша */
+.help-modal__row:hover kbd[data-action] {
+	background-color: color-mix(in oklch, var(--accent-brass) 22%, transparent);
+}
+
+.help-modal kbd[data-action]:hover {
+	background-color: color-mix(in oklch, var(--accent-brass) 32%, transparent);
+}
+
+.help-modal kbd[data-action]:active {
+	transform: scale(0.97);
+}
+
+/* Блокировка кнопок «Свой фон», если фон не загружен */
+body:not([data-has-custom-bg]) .help-modal kbd[data-action^="media:bg"] {
+	opacity: 0.38;
+	cursor: default;
+	transform: none;
+}
+
+body:not([data-has-custom-bg])
+	.help-modal__row:hover
+	kbd[data-action^="media:bg"],
+body:not([data-has-custom-bg]) .help-modal kbd[data-action^="media:bg"]:hover {
+	transform: none;
+	background-color: oklch(1 0 0 / 0.065);
+}
+
+/* --- Светлая студия (глянцевое белое свечение) --- */
+body[data-theme="light"] .help-modal__bullets code,
+body[data-theme="light"] .help-modal kbd {
+	background-color: oklch(1 0 0 / 0.52);
+	box-shadow: 0 1px 1px oklch(0.22 0.04 278 / 0.05);
+}
+
+body[data-theme="light"] .help-modal__row:hover kbd[data-action] {
+	background-color: oklch(1 0 0 / 0.86);
+	box-shadow: 0 2px 8px oklch(0.22 0.04 278 / 0.1);
+}
+
+body[data-theme="light"] .help-modal kbd[data-action]:hover {
+	background-color: oklch(1 0 0 / 0.98);
+	box-shadow: 0 3px 10px oklch(0.22 0.04 278 / 0.14);
+}
+
+body[data-theme="light"]:not([data-has-custom-bg])
+	.help-modal__row:hover
+	kbd[data-action^="media:bg"],
+body[data-theme="light"]:not([data-has-custom-bg])
+	.help-modal
+	kbd[data-action^="media:bg"]:hover {
+	background-color: oklch(1 0 0 / 0.52);
+	box-shadow: 0 1px 1px oklch(0.22 0.04 278 / 0.05);
+}

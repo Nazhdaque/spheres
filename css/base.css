@@ -102,8 +102,8 @@ body[data-custom-bg]::before {
 }
 
 body[data-mobile] {
-	padding: 1.25rem;
-	gap: 1.25rem;
+	padding: var(--edge-inset);
+	gap: 1.5rem;
 	overflow-x: clip;
 	overflow-y: auto;
 	grid-template-columns: minmax(0, 1fr);
@@ -160,8 +160,6 @@ body[data-mobile] .logo {
 	position: static;
 	inset: auto;
 	place-self: start;
-	max-width: calc(8em * var(--logo-zoom));
-	max-height: calc(3.5em * var(--logo-zoom));
 }
 
 .drop-overlay {
@@ -190,4 +188,16 @@ body[data-mobile] .logo {
 .drop-overlay.is-active {
 	opacity: 1;
 	transform: scale(1);
+}
+
+@media (width <= 768px) {
+	body[data-mobile] {
+		padding: 1.25rem;
+		gap: 1.25rem;
+	}
+
+	body[data-mobile] .logo {
+		max-width: calc(8em * var(--logo-zoom));
+		max-height: calc(3.5em * var(--logo-zoom));
+	}
 }

@@ -154,6 +154,13 @@ export default class HelpModal {
 				const actionId = actionBtn.dataset.action;
 				if (!actionId) return;
 
+				if (
+					actionId.startsWith("media:bg") &&
+					!document.body.hasAttribute("data-has-custom-bg")
+				) {
+					return;
+				}
+
 				if (HelpModal.#CLOSING_ACTIONS.has(actionId)) {
 					this.close();
 					this.#onAction?.(actionId);

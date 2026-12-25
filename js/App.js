@@ -10,21 +10,22 @@ import {
 	THEME_TOASTS,
 	THEME_MODES,
 } from "./settings.js";
-import { ParseError } from "./DataParser.js";
-import ColorConverter from "./ColorConverter.js";
 import { getPaletteColor } from "./palettes.js";
-import DataSource from "./DataSource.js";
-import DomRenderer from "./DomRenderer.js";
-import LegendLayout from "./LegendLayout.js";
-import ScaleManager from "./ScaleManager.js";
-import Lumen from "./Lumen.js";
-import DropZone from "./DropZone.js";
-import MediaController from "./MediaController.js";
-import TitleEditor from "./TitleEditor.js";
-import TooltipController from "./TooltipController.js";
-import HelpModal from "./HelpModal.js";
-import ShortcutController from "./ShortcutController.js";
-import { SpheresNavigation, LegendNavigation } from "./FocusNavigator.js";
+import { ParseError } from "./data/DataParser.js";
+import ColorConverter from "./data/ColorConverter.js";
+import DataSource from "./data/DataSource.js";
+import DomRenderer from "./scene/DomRenderer.js";
+import LegendLayout from "./scene/LegendLayout.js";
+import ScaleManager from "./scene/ScaleManager.js";
+import Lumen from "./scene/Lumen.js";
+import DropZone from "./ui/DropZone.js";
+import MediaController from "./ui/MediaController.js";
+import TitleEditor from "./ui/TitleEditor.js";
+import TooltipController from "./ui/TooltipController.js";
+import HelpModal from "./ui/HelpModal.js";
+import ShortcutController from "./ui/ShortcutController.js";
+import { SpheresNavigation, LegendNavigation } from "./ui/FocusNavigator.js";
+import PngExporter from "./export/PngExporter.js";
 
 class App {
 	#rootEl;
@@ -254,6 +255,7 @@ class App {
 				onResetLegend: () => this.#resetLegend(),
 				onResetMedia: () => this.#media?.resetAdjustments(),
 				onReset: () => this.#resetAll(),
+				onExportPng: () => this.#exportPng(),
 			}),
 		};
 
@@ -610,6 +612,27 @@ class App {
 		}
 
 		await this.#loadAndMount(() => this.#dataSource.loadDefault());
+	}
+
+	async #exportPng() {
+		this.#helpModal?.close();
+		this.#tooltip?.hide();
+		this.#setHoverPair(null);
+
+		await PngExporter.export({
+			spheresEl: this.#dom.spheres,
+			legendEl: this.#dom.legend,
+			title: this.#state?.title ?? "",
+			lightPreset: this.#state?.light ?? "studio",
+			theme: this.#state?.theme ?? "neon",
+			onDone: () => {
+				const accent =
+					getComputedStyle(document.body)
+						.getPropertyValue("--toast-tone")
+						.trim() || "oklch(0.74 0.15 295)";
+				this.#tooltip?.showToast("Экспорт", "PNG сохранён", accent);
+			},
+		});
 	}
 
 	#bindRootEvents(signal) {

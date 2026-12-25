@@ -69,44 +69,44 @@ export const LIGHT_TOASTS = Object.freeze({
 });
 
 export const PALETTE_TOASTS = Object.freeze({
-	studio: {
-		label: "Палитра",
-		value: "Студийная",
-		color: "oklch(0.56 0.1 278)",
-	},
 	author: {
 		label: "Палитра",
 		value: "Авторская",
-		color: "oklch(0.55 0.18 290)",
+		color: "oklch(0.56 0.1 278)",
 	},
 	tailwind: {
 		label: "Палитра",
 		value: "Tailwind",
 		color: "oklch(0.69 0.17 162)",
 	},
-	pastel: {
+	catppuccin: {
 		label: "Палитра",
-		value: "Пастель",
+		value: "Catppuccin",
 		color: "oklch(0.84 0.11 345)",
 	},
-	"okabe-ito": {
-		label: "Палитра",
-		value: "Okabe–Ito",
-		color: "oklch(0.76 0.17 72)",
-	},
 	nord: { label: "Палитра", value: "Nord", color: "oklch(0.76 0.08 212)" },
+	bauhaus: {
+		label: "Палитра",
+		value: "Баухаус",
+		color: "oklch(0.56 0.22 25)",
+	},
+	monochrome: {
+		label: "Палитра",
+		value: "Монохром",
+		color: "oklch(0.64 0.025 265)",
+	},
 });
 
 export const THEME_TOASTS = Object.freeze({
 	dark: {
 		label: "",
 		value: "Тёмная студия",
-		color: "oklch(0.56 0.1 278)",
+		color: "oklch(0.76 0.065 82)",
 	},
 	light: {
 		label: "",
 		value: "Светлая студия",
-		color: "oklch(0.68 0.1 85)",
+		color: "oklch(0.36 0.038 278)",
 	},
 	neon: {
 		label: "",
@@ -148,7 +148,7 @@ export const settings = Object.freeze({
 	scale: "area",
 	sort: "none",
 	light: "studio",
-	palette: "studio",
+	palette: "author",
 	reverse: true,
 	layerOrder: true,
 	wide: false,

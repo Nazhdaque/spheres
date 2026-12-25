@@ -1,0 +1,107 @@
+/* ==========================================================================
+   GLASS — ЕДИНАЯ ОПТИЧЕСКАЯ СИСТЕМА МАТОВОГО СТЕКЛА И ЛАЗЕРНОЙ ГРАВИРОВКИ
+   ========================================================================== */
+
+/* --- 1. Крупные стеклянные поверхности (Легенда, Тултипы, Тосты, Справка) --- */
+.legend,
+.tooltip,
+.help-modal {
+	--sheen-x: -20rem;
+	--sheen-y: -20rem;
+	--edge-angle: calc(
+		135deg + (0.5 - var(--light-pos-x, 0.28)) * 90deg +
+			(var(--light-pos-y, 0.72) - 0.5) * 45deg
+	);
+	--surface-bg: var(--glass-bg);
+	--surface-blur: 22px;
+	--surface-sheen-lo: oklch(0 0 0 / 0.08);
+	--rim-radius: 13rem;
+	--rim-hi: var(--glass-edge-hi);
+	--rim-mid: var(--glass-edge-mid);
+	--rim-lo: var(--glass-edge-lo);
+
+	border: none;
+	color: var(--text-main);
+	font-family: inherit;
+	background:
+		radial-gradient(
+			9rem circle at var(--sheen-x) var(--sheen-y),
+			var(--glass-sheen-spark) 0%,
+			color-mix(in oklch, var(--glass-sheen-spark) 35%, transparent) 42%,
+			transparent 100%
+		),
+		radial-gradient(
+			18rem circle at var(--sheen-x) var(--sheen-y),
+			var(--glass-sheen-soft) 0%,
+			transparent 78%
+		),
+		linear-gradient(
+			var(--edge-angle),
+			oklch(1 0 0 / 0.06) 0%,
+			transparent 52%,
+			var(--surface-sheen-lo) 100%
+		),
+		var(--surface-bg);
+	backdrop-filter: blur(var(--surface-blur)) saturate(1.25);
+	box-shadow: var(--glass-shadow);
+}
+
+/* Полированная фаска 1px по контуру стеклянной поверхности */
+.legend::before,
+.tooltip::after,
+.help-modal::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	padding: 1px;
+	border-radius: inherit;
+	pointer-events: none;
+	background:
+		radial-gradient(
+			var(--rim-radius) circle at var(--sheen-x) var(--sheen-y),
+			var(--glass-edge-hi) 0%,
+			transparent 78%
+		),
+		linear-gradient(
+			var(--edge-angle),
+			var(--rim-hi) 0%,
+			var(--rim-mid) 46%,
+			var(--rim-lo) 100%
+		);
+	mask:
+		linear-gradient(#000 0 0) content-box,
+		linear-gradient(#000 0 0);
+	mask-composite: exclude;
+}
+
+/* --- 2. Гравированные микро-элементы справки (клавиши, код, кнопка закрытия) --- */
+.help-modal__close::before,
+.help-modal__bullets code::before,
+.help-modal kbd::before {
+	--micro-rim-radius: 4.5rem;
+	--micro-rim-top: var(--kbd-rim);
+
+	content: "";
+	position: absolute;
+	inset: 0;
+	padding: 1px;
+	border-radius: inherit;
+	pointer-events: none;
+	background:
+		radial-gradient(
+			var(--micro-rim-radius) circle at var(--el-sheen-x, -20rem)
+				var(--el-sheen-y, -20rem),
+			var(--glass-edge-hi) 0%,
+			transparent 78%
+		),
+		linear-gradient(
+			145deg,
+			var(--micro-rim-top) 0%,
+			var(--glass-edge-mid) 55%,
+			var(--glass-edge-lo) 100%
+		);
+	mask:
+		linear-gradient(#000 0 0) content-box,
+		linear-gradient(#000 0 0);
+	mask-composite: exclude;
+}

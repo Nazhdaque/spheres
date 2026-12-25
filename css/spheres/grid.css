@@ -37,23 +37,26 @@ body[data-wide] .spheres {
 }
 
 body[data-mobile] .spheres {
-	--min-screen-size: 2;
-	--max-screen-size: 9;
-	--font-scale-max: 0.14rem;
-
+	grid-area: spheres;
+	align-self: center;
 	justify-content: safe center;
 	min-width: 0;
 	width: 100%;
 	margin-inline: 0;
 	overflow-x: auto;
 	overflow-y: hidden;
-	padding-block: 2.5rem 1.5rem;
-	padding-inline: 1.25rem;
+	padding-block: 4rem 1.75rem;
+	padding-inline: 1.5rem;
 	scrollbar-width: thin;
 	scrollbar-color: oklch(from var(--indigo-500) l c h / 0.35) transparent;
 }
 
-body[data-mobile] .spheres {
-	grid-area: spheres;
-	align-self: center;
+@media (width <= 768px) {
+	body[data-mobile] .spheres {
+		--min-screen-size: 2;
+		--max-screen-size: 9;
+		--font-scale-max: 0.14rem;
+		padding-block: 2.5rem 1.5rem;
+		padding-inline: 1.25rem;
+	}
 }

@@ -1,6 +1,6 @@
 import Papa from "papaparse";
-import { getPaletteColor } from "./palettes.js";
-import { settings } from "./settings.js";
+import { getPaletteColor } from "../palettes.js";
+import { settings } from "../settings.js";
 
 export class ParseError extends Error {
 	constructor(message, details = []) {

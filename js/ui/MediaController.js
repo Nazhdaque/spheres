@@ -1,7 +1,7 @@
 /* ==========================================================================
    MEDIA CONTROLLER — УПРАВЛЕНИЕ ЛОГОТИПОМ И КАСТОМНЫМ ФОНОМ СЦЕНЫ
    ========================================================================== */
-import { SETTING_RANGES, clampStep } from "./settings.js";
+import { SETTING_RANGES, clampStep } from "../settings.js";
 
 export default class MediaController {
 	/* --- 1.1. Ограничения масштаба логотипа и яркости фона --- */
@@ -167,6 +167,8 @@ export default class MediaController {
 			this.#logoEl.hidden = !this.#logoVisible;
 			this.#logoEl.style.setProperty("--logo-zoom", String(this.#logoZoom));
 		}
+
+		document.body.toggleAttribute("data-has-custom-bg", Boolean(this.#bgUrl));
 
 		const bodyStyle = document.body.style;
 		if (this.#bgEnabled && this.#bgUrl) {

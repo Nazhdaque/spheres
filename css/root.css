@@ -28,7 +28,7 @@
 	--accent-brass: oklch(0.76 0.055 82);
 	--kbd-rim: oklch(0.84 0.055 82 / 0.36);
 	--ring-gap-color: oklch(0.14 0.018 274 / 0.46);
-	--toast-tone: oklch(0.34 0.038 274);
+	--toast-tone: oklch(0.76 0.065 82);
 	--selection-bg: oklch(0.78 0.06 82 / 0.24);
 	--scrollbar-thumb: oklch(0.78 0.04 82 / 0.24);
 	--scrollbar-thumb-hover: oklch(0.78 0.05 82 / 0.44);
@@ -57,17 +57,17 @@ body[data-theme="light"] {
 		0 20px 44px -12px oklch(0.22 0.045 278 / 0.16),
 		0 2px 8px -1px oklch(0.22 0.045 278 / 0.07);
 
-	/* --- 3. Типографика и системные акценты (Единая тёмная латунь) --- */
+	/* --- 3. Типографика и системные акценты (Тёмное серебро / анодированный графит) --- */
 	--text-main: oklch(0.2 0.035 278 / 0.94);
 	--text-muted: oklch(0.24 0.035 278 / 0.62);
-	--accent: oklch(0.55 0.08 80 / 0.78);
-	--accent-brass: oklch(0.55 0.08 80);
-	--kbd-rim: oklch(0.55 0.08 80 / 0.42);
+	--accent: oklch(0.32 0.035 278 / 0.82);
+	--accent-brass: oklch(0.35 0.035 278);
+	--kbd-rim: oklch(0.35 0.035 278 / 0.36);
 	--ring-gap-color: oklch(0.95 0.012 276 / 0.48);
-	--toast-tone: oklch(0.55 0.08 80);
-	--selection-bg: oklch(0.55 0.08 80 / 0.18);
-	--scrollbar-thumb: oklch(0.55 0.055 80 / 0.26);
-	--scrollbar-thumb-hover: oklch(0.55 0.07 80 / 0.46);
+	--toast-tone: oklch(0.36 0.038 278);
+	--selection-bg: oklch(0.35 0.035 278 / 0.16);
+	--scrollbar-thumb: oklch(0.35 0.035 278 / 0.24);
+	--scrollbar-thumb-hover: oklch(0.35 0.035 278 / 0.42);
 }
 
 body[data-theme="neon"] {

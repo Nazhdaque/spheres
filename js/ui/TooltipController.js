@@ -1,4 +1,8 @@
+/* ==========================================================================
+   TOOLTIP CONTROLLER — ПОДПИСИ СФЕР И СТАТУС-УВЕДОМЛЕНИЯ (TOAST)
+   ========================================================================== */
 export default class TooltipController {
+	/* --- 1.1. Константы и приватные поля --- */
 	static #SHOW_DELAY_MS = 220;
 	static #TOAST_DURATION_MS = 2200;
 	static #CURSOR_OFFSET_PX = 14;
@@ -15,6 +19,9 @@ export default class TooltipController {
 	#lastPos = { x: 0, y: 0 };
 	#abortCtrl = new AbortController();
 
+	/* ==========================================================================
+	   1. ИНИЦИАЛИЗАЦИЯ И ЖИЗНЕННЫЙ ЦИКЛ
+	   ========================================================================== */
 	constructor(rootEl, { enabled = true } = {}) {
 		this.#enabled = Boolean(enabled);
 
@@ -38,6 +45,19 @@ export default class TooltipController {
 		this.#bindEvents(rootEl);
 	}
 
+	destroy() {
+		this.hide();
+		this.#abortCtrl.abort();
+		this.#el?.remove();
+		this.#el = null;
+		this.#labelEl = null;
+		this.#valueEl = null;
+		this.#activeSphere = null;
+	}
+
+	/* ==========================================================================
+	   2. УПРАВЛЕНИЕ ВИДИМОСТЬЮ И ТОСТАМИ
+	   ========================================================================== */
 	get enabled() {
 		return this.#enabled;
 	}
@@ -71,6 +91,7 @@ export default class TooltipController {
 		this.#labelEl.textContent = label;
 		this.#labelEl.hidden = !label;
 		this.#valueEl.textContent = value;
+		this.#valueEl.hidden = !value;
 
 		if (!this.#el.matches(":popover-open")) {
 			this.#el.showPopover();
@@ -94,16 +115,9 @@ export default class TooltipController {
 		}
 	}
 
-	destroy() {
-		this.hide();
-		this.#abortCtrl.abort();
-		this.#el?.remove();
-		this.#el = null;
-		this.#labelEl = null;
-		this.#valueEl = null;
-		this.#activeSphere = null;
-	}
-
+	/* ==========================================================================
+	   3. ОБРАБОТЧИКИ УКАЗАТЕЛЯ И ПОЗИЦИОНИРОВАНИЕ
+	   ========================================================================== */
 	#bindEvents(rootEl) {
 		const { signal } = this.#abortCtrl;
 
@@ -160,7 +174,6 @@ export default class TooltipController {
 
 	#syncContent(sphere) {
 		const label = sphere.dataset.tooltipLabel ?? "";
-		const value = sphere.dataset.tooltipValue ?? "";
 		const color = sphere.style.getPropertyValue("--c-main");
 
 		this.#isToast = false;
@@ -168,13 +181,17 @@ export default class TooltipController {
 		this.#el.style.setProperty("--c-main", color);
 		this.#labelEl.textContent = label;
 		this.#labelEl.hidden = !label;
-		this.#valueEl.textContent = value;
+		this.#valueEl.textContent = "";
+		this.#valueEl.hidden = true;
 	}
 
 	#scheduleShow() {
 		clearTimeout(this.#showTimer);
 		this.#showTimer = setTimeout(() => {
 			if (!this.#enabled || !this.#activeSphere) return;
+			const label = this.#activeSphere.dataset.tooltipLabel ?? "";
+			if (!label) return;
+
 			clearTimeout(this.#toastTimer);
 			this.#toastTimer = null;
 			this.#syncContent(this.#activeSphere);

@@ -1,4 +1,4 @@
-import ColorConverter from "./ColorConverter.js";
+import ColorConverter from "../data/ColorConverter.js";
 import LegendLayout from "./LegendLayout.js";
 
 export default class DomRenderer {

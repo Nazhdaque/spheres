@@ -9,10 +9,10 @@ import {
 	THEME_MODES,
 	clampStep,
 	isTypingTarget,
-} from "./settings.js";
+} from "../settings.js";
 
-import { PALETTE_NAMES } from "./palettes.js";
-import LegendLayout from "./LegendLayout.js";
+import { PALETTE_NAMES } from "../palettes.js";
+import LegendLayout from "../scene/LegendLayout.js";
 
 export default class ShortcutController {
 	/* --- 1.1. Приватные поля и ссылки на контроллеры --- */
@@ -55,6 +55,7 @@ export default class ShortcutController {
 		onResetLegend,
 		onResetMedia,
 		onReset,
+		onExportPng,
 	}) {
 		this.#spheresEl = spheresEl;
 		this.#legendWrapperEl = legendWrapperEl;
@@ -81,6 +82,7 @@ export default class ShortcutController {
 			onResetLegend,
 			onResetMedia,
 			onReset,
+			onExportPng,
 		};
 
 		this.#actions = this.#buildActions();
@@ -349,10 +351,17 @@ export default class ShortcutController {
 			},
 			"canvas:clearPins": () => this.#callbacks.onClearPins?.(),
 			"canvas:resetAll": () => this.#callbacks.onReset?.(),
+			"canvas:exportPng": () => this.#callbacks.onExportPng?.(),
 		});
 	}
 
 	#handleKeyDown(e) {
+		if ((e.ctrlKey || e.metaKey) && e.code === "KeyS") {
+			e.preventDefault();
+			this.execute("canvas:exportPng");
+			return;
+		}
+
 		if (isTypingTarget(e.target) || e.ctrlKey || e.metaKey) return;
 
 		if (!e.shiftKey && !e.altKey && e.code === "KeyH") {
@@ -435,7 +444,8 @@ export default class ShortcutController {
 			KeyP: "spheres:palette",
 			KeyT: "spheres:tooltips",
 			KeyW: "spheres:wide",
-			KeyM: "spheres:mobile",
+			KeyV: "spheres:mobile",
+			KeyE: "canvas:exportPng",
 			KeyR: "spheres:reset",
 		};
 		return baseMap[code] ?? null;

@@ -1,7 +1,7 @@
 /* ==========================================================================
    SHADOW CANVAS — ОПТИЧЕСКИЙ ДВИЖОК ТЕНЕЙ И РЕФЛЕКСОВ СЦЕНЫ
    ========================================================================== */
-import ColorConverter from "./ColorConverter.js";
+import ColorConverter from "../data/ColorConverter.js";
 
 export default class ShadowCanvas {
 	/* --- 1.1. Приватные поля и состояние слоёв --- */

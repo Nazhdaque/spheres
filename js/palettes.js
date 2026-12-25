@@ -4,8 +4,8 @@
  */
 
 export const PALETTES = Object.freeze({
-	// 1. Студийная матовая керамика (сбалансированная по OKLCH для обеих тем)
-	studio: Object.freeze([
+	// 1. Авторская студийная керамика (сбалансированная по OKLCH для всех тем)
+	author: Object.freeze([
 		"#6B6CA8", // dusk-indigo
 		"#557BB0", // fjord-blue
 		"#4B8B9E", // glacier-teal
@@ -20,23 +20,7 @@ export const PALETTES = Object.freeze({
 		"#826AA8", // soft-lavender
 	]),
 
-	// 2. Авторская контрастная палитра
-	author: Object.freeze([
-		"#5A38B2", // indigo-500
-		"#275DC7", // blue-500
-		"#067CAE", // sky-500
-		"#029AA1", // cyan-500
-		"#0CB87F", // emerald-500
-		"#65C55B", // green-500
-		"#C4CD20", // lime-500
-		"#EFB513", // amber-500
-		"#FA8E45", // orange-500
-		"#F46463", // red-500
-		"#D2418F", // magenta-500
-		"#9539A2", // purple-500
-	]),
-
-	// 3. Канонический Tailwind CSS (полная хроматическая шкала 500)
+	// 2. Канонический Tailwind CSS (полная хроматическая шкала 500)
 	tailwind: Object.freeze([
 		"#ef4444", // red
 		"#f97316", // orange
@@ -57,8 +41,8 @@ export const PALETTES = Object.freeze({
 		"#f43f5e", // rose
 	]),
 
-	// 4. Каноническая пастель (Catppuccin Mocha + мягкие пудровые тона)
-	pastel: Object.freeze([
+	// 3. Канонический Catppuccin Mocha (14 официальных акцентных цветов)
+	catppuccin: Object.freeze([
 		"#f5e0dc", // rosewater
 		"#f2cdcd", // flamingo
 		"#f5c2e7", // pink
@@ -73,23 +57,9 @@ export const PALETTES = Object.freeze({
 		"#74c7ec", // sapphire
 		"#89b4fa", // blue
 		"#b4befe", // lavender
-		"#d8b4fe", // soft-lilac
-		"#99f6e4", // soft-mint
 	]),
 
-	// 5. Научный стандарт Okabe–Ito (Colorblind-Safe)
-	"okabe-ito": Object.freeze([
-		"#e69f00", // orange
-		"#56b4e9", // sky blue
-		"#009e73", // bluish green
-		"#f0e442", // yellow
-		"#0072b2", // blue
-		"#d55e00", // vermilion
-		"#cc79a7", // reddish purple
-		"#4f46e5", // deep indigo
-	]),
-
-	// 6. Скандинавская журнальная палитра (Nord Frost & Aurora)
+	// 4. Скандинавская журнальная палитра (Nord Frost & Aurora)
 	nord: Object.freeze([
 		"#88c0d0", // frost cyan
 		"#81a1c1", // frost blue
@@ -106,11 +76,43 @@ export const PALETTES = Object.freeze({
 		"#cc241d", // crimson
 		"#98971a", // olive
 	]),
+
+	// 5. Баухаус (графичный контраст: обсидиан, фарфор, алый, кобальт и охра)
+	bauhaus: Object.freeze([
+		"#272A32", // studio-obsidian
+		"#D62828", // bauhaus-crimson
+		"#E5E7EE", // warm-porcelain
+		"#1E40AF", // cobalt-blue
+		"#EAB308", // signal-ochre
+		"#4B5162", // slate-graphite
+		"#DC4C3E", // vermilion
+		"#CBD0DC", // cool-alabaster
+		"#2563EB", // ultramarine
+		"#D97706", // burnt-amber
+		"#363B47", // deep-charcoal
+		"#9CA3B4", // brushed-silver
+	]),
+
+	// 6. Монохром (12 ступеней сланцевого графита для строгой аналитики)
+	monochrome: Object.freeze([
+		"#282C35", // step-1-anthracite
+		"#363B47", // step-2-obsidian
+		"#454B59", // step-3-basalt
+		"#545B6B", // step-4-graphite
+		"#646C7E", // step-5-slate
+		"#757E91", // step-6-pewter
+		"#8690A4", // step-7-steel
+		"#98A2B6", // step-8-silver
+		"#AAB3C7", // step-9-ash
+		"#BCC4D6", // step-10-mist
+		"#CED5E4", // step-11-fog
+		"#DFE4F0", // step-12-quartz
+	]),
 });
 
 export const PALETTE_NAMES = Object.freeze(Object.keys(PALETTES));
 
 export const getPaletteColor = (paletteName, index) => {
-	const list = PALETTES[paletteName] ?? PALETTES.studio;
+	const list = PALETTES[paletteName] ?? PALETTES.author;
 	return list[index % list.length];
 };

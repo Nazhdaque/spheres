@@ -1,4 +1,4 @@
-import { isTypingTarget } from "./settings.js";
+import { isTypingTarget } from "../settings.js";
 
 export default class DropZone {
 	static #MAX_BYTES = 1024 * 1024;

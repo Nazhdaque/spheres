@@ -11,7 +11,6 @@ export default class Lumen {
 	#minLimit;
 	#maxLimit;
 
-	#glassSurfaces = [];
 	#target = { x: 0.28, y: 0.72, z: 0.65 };
 	#current = { x: 0.28, y: 0.72, z: 0.65 };
 	#rafId = null;
@@ -31,15 +30,8 @@ export default class Lumen {
 		this.#minLimit = limits.min;
 		this.#maxLimit = limits.max;
 
-		this.syncGlassSurfaces();
 		this.#apply(this.#current);
 		this.#bindEvents();
-	}
-
-	syncGlassSurfaces() {
-		this.#glassSurfaces = Array.from(
-			document.querySelectorAll(".legend, #help-modal, .tooltip"),
-		);
 	}
 
 	destroy() {
@@ -50,7 +42,6 @@ export default class Lumen {
 		}
 		this.#shadows?.destroy();
 		this.#shadows = null;
-		this.#glassSurfaces = [];
 		this.#container = null;
 	}
 
@@ -185,14 +176,12 @@ export default class Lumen {
 	   3. РАСЧЁТ ПАРАЛЛАКСА СВЕТА, БЛИКОВ СТЕКЛА И СБОР ГЕОМЕТРИИ СФЕР
 	   ========================================================================== */
 	#updateGlassSheen(lampX, lampY) {
-		if (!this.#glassSurfaces.length) {
-			this.syncGlassSurfaces();
-		}
+		const surfaces = document.querySelectorAll(
+			".legend, #help-modal[open], .tooltip:popover-open",
+		);
 
-		for (const el of this.#glassSurfaces) {
+		for (const el of surfaces) {
 			if (!el?.isConnected || el.hidden) continue;
-			if (el.tagName === "DIALOG" && !el.open) continue;
-			if (el.hasAttribute("popover") && !el.matches(":popover-open")) continue;
 
 			const rect = el.getBoundingClientRect();
 			if (!rect.width) continue;
@@ -206,6 +195,28 @@ export default class Lumen {
 				"--sheen-y",
 				`${((lampY - rect.top) / zoom).toFixed(1)}px`,
 			);
+
+			if (el.id === "help-modal") {
+				const engraved = el.querySelectorAll(
+					".help-modal__header, .help-modal__row:not(:last-child), .help-modal__close, kbd, code",
+				);
+				const rects = Array.from(engraved, item =>
+					item.getBoundingClientRect(),
+				);
+
+				for (let i = 0; i < engraved.length; i++) {
+					const r = rects[i];
+					if (!r.width) continue;
+					engraved[i].style.setProperty(
+						"--el-sheen-x",
+						`${(lampX - r.left).toFixed(1)}px`,
+					);
+					engraved[i].style.setProperty(
+						"--el-sheen-y",
+						`${(lampY - r.top).toFixed(1)}px`,
+					);
+				}
+			}
 		}
 	}
 
@@ -248,9 +259,16 @@ export default class Lumen {
 		const lampX = x * vw;
 		const lampY = (1 - y) * vh;
 
-		this.#container.style.setProperty("--light-pos-x", x.toFixed(4));
-		this.#container.style.setProperty("--light-pos-y", y.toFixed(4));
-		this.#container.style.setProperty("--light-pos-z", z.toFixed(4));
+		const posX = x.toFixed(4);
+		const posY = y.toFixed(4);
+		const posZ = z.toFixed(4);
+
+		document.body.style.setProperty("--light-pos-x", posX);
+		document.body.style.setProperty("--light-pos-y", posY);
+
+		this.#container.style.setProperty("--light-pos-x", posX);
+		this.#container.style.setProperty("--light-pos-y", posY);
+		this.#container.style.setProperty("--light-pos-z", posZ);
 		this.#updateGlassSheen(lampX, lampY);
 
 		const { measured, baselineY, total } = this.#measureSpheres();
