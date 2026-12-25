@@ -15,6 +15,9 @@ export default class Lumen {
 	#current = { x: 0.28, y: 0.72, z: 0.65 };
 	#rafId = null;
 	#keepAliveUntil = 0;
+	#introLocked = false;
+	#pendingPointer = null;
+	#lampPower = 1;
 	#abortCtrl = new AbortController();
 
 	/* ==========================================================================
@@ -45,6 +48,43 @@ export default class Lumen {
 		this.#container = null;
 	}
 
+	beginIntro(startPos, power = 0.08) {
+		this.#introLocked = true;
+		this.#pendingPointer = null;
+		this.#lampPower = power;
+		if (startPos) {
+			this.setVirtualLamp(startPos, power);
+		}
+	}
+
+	setVirtualLamp({ x, y, z }, power = this.#lampPower) {
+		if (!this.#container) return;
+		this.#lampPower = this.#clamp(power, 0, 1);
+		const pos = {
+			x: this.#clamp(x),
+			y: this.#clamp(y),
+			z: this.#clamp(z, 0.35, 0.98),
+		};
+		this.#current = pos;
+		this.#target = { ...pos };
+		this.#apply(this.#current);
+	}
+
+	endIntro() {
+		this.#introLocked = false;
+		this.#lampPower = 1;
+		this.#container?.style.removeProperty("--lamp-power");
+		if (this.#pendingPointer) {
+			const { x, y } = this.#pendingPointer;
+			this.#pendingPointer = null;
+			this.#updateTarget(x, y);
+		}
+		this.#keepAlive(500);
+	}
+
+	refresh() {
+		this.#keepAlive(450);
+	}
 	/* ==========================================================================
 	   2. ОБРАБОТКА СОБЫТИЙ И ПЛАНИРОВЩИК КАДРОВ (RAF LOOP)
 	   ========================================================================== */
@@ -111,6 +151,11 @@ export default class Lumen {
 	}
 
 	#updateTarget(clientX, clientY) {
+		if (this.#introLocked) {
+			this.#pendingPointer = { x: clientX, y: clientY };
+			return;
+		}
+
 		const vw = window.innerWidth || 1;
 		const vh = window.innerHeight || 1;
 
@@ -269,6 +314,10 @@ export default class Lumen {
 		this.#container.style.setProperty("--light-pos-x", posX);
 		this.#container.style.setProperty("--light-pos-y", posY);
 		this.#container.style.setProperty("--light-pos-z", posZ);
+		this.#container.style.setProperty(
+			"--lamp-power",
+			this.#lampPower.toFixed(4),
+		);
 		this.#updateGlassSheen(lampX, lampY);
 
 		const { measured, baselineY, total } = this.#measureSpheres();
@@ -307,7 +356,7 @@ export default class Lumen {
 		}
 
 		this.#shadows?.render(
-			{ x, y, z, back: backAmount },
+			{ x, y, z, back: backAmount, power: this.#lampPower },
 			{ items: sceneSnapshot, baselineY, total },
 		);
 	}

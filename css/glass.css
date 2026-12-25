@@ -8,10 +8,7 @@
 .help-modal {
 	--sheen-x: -20rem;
 	--sheen-y: -20rem;
-	--edge-angle: calc(
-		135deg + (0.5 - var(--light-pos-x, 0.28)) * 90deg +
-			(var(--light-pos-y, 0.72) - 0.5) * 45deg
-	);
+	--edge-angle: 135deg;
 	--surface-bg: var(--glass-bg);
 	--surface-blur: 22px;
 	--surface-sheen-lo: oklch(0 0 0 / 0.08);

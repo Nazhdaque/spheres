@@ -18,6 +18,7 @@ import DomRenderer from "./scene/DomRenderer.js";
 import LegendLayout from "./scene/LegendLayout.js";
 import ScaleManager from "./scene/ScaleManager.js";
 import Lumen from "./scene/Lumen.js";
+import IntroAnimator from "./scene/IntroAnimator.js";
 import DropZone from "./ui/DropZone.js";
 import MediaController from "./ui/MediaController.js";
 import TitleEditor from "./ui/TitleEditor.js";
@@ -50,6 +51,7 @@ class App {
 	#view = {
 		scale: null,
 		lumen: null,
+		intro: null,
 		spheresNav: null,
 		legendNav: null,
 		shortcuts: null,
@@ -59,6 +61,7 @@ class App {
 
 	#appAbortCtrl = null;
 	#mountGen = 0;
+	#pendingIntro = false;
 	#mobilePinned = false;
 	#mobileQuery = window.matchMedia("(width <= 992px)");
 
@@ -82,6 +85,12 @@ class App {
 		this.#helpModal?.destroy();
 		this.#helpModal = new HelpModal("#help-modal", {
 			onAction: actionId => this.#view.shortcuts?.execute(actionId),
+			onClose: () => {
+				if (this.#pendingIntro) {
+					this.#pendingIntro = false;
+					this.#view.intro?.play();
+				}
+			},
 		});
 
 		this.#tooltip?.destroy();
@@ -127,6 +136,7 @@ class App {
 	#teardownView() {
 		this.#titleEditor.cancel();
 		this.#tooltip?.hide();
+		this.#view.intro?.destroy();
 		this.#view.lumen?.destroy();
 		this.#view.spheresNav?.destroy();
 		this.#view.legendNav?.destroy();
@@ -134,6 +144,7 @@ class App {
 		this.#view = {
 			scale: null,
 			lumen: null,
+			intro: null,
 			spheresNav: null,
 			legendNav: null,
 			shortcuts: null,
@@ -145,11 +156,25 @@ class App {
 	async #loadAndMount(loader, { showOnboarding = false } = {}) {
 		const gen = ++this.#mountGen;
 		await this.#runSafely(async () => {
+			if (document.readyState !== "complete") {
+				await new Promise(resolve =>
+					window.addEventListener("load", resolve, { once: true }),
+				);
+			}
 			const parsed = await loader();
 			if (gen !== this.#mountGen) return;
 			this.#mount(parsed);
+			this.#view.lumen?.refresh();
+
 			if (showOnboarding) {
-				this.#helpModal?.showOnboardingIfFirstVisit();
+				const opened = this.#helpModal?.showOnboardingIfFirstVisit();
+				if (opened) {
+					this.#pendingIntro = true;
+				} else {
+					nextPaint(() => {
+						if (gen === this.#mountGen) this.#view.intro?.play();
+					});
+				}
 			}
 		});
 	}
@@ -219,9 +244,15 @@ class App {
 			};
 		});
 
+		const lumen = new Lumen(this.#dom.spheres, { ease: 0.11 });
+
 		this.#view = {
 			scale: new ScaleManager(this.#dom.spheres, rendered.legendItems),
-			lumen: new Lumen(this.#dom.spheres, { ease: 0.11 }),
+			lumen,
+			intro: new IntroAnimator({
+				lumen,
+				legendEl: this.#dom.legend,
+			}),
 			spheresNav: new SpheresNavigation(UI_SELECTORS.spheres),
 			legendNav: new LegendNavigation(UI_SELECTORS.legend),
 			shortcuts: new ShortcutController({
@@ -259,7 +290,11 @@ class App {
 			}),
 		};
 
+		this.#dom.spheres?.setAttribute("data-no-transition", "");
 		this.#refreshLayout({ checkCollision: true, resetScroll: true });
+		nextPaint(() => {
+			this.#dom.spheres?.removeAttribute("data-no-transition");
+		});
 	}
 
 	#refreshLayout({ checkCollision = false, resetScroll = false } = {}) {
@@ -612,6 +647,9 @@ class App {
 		}
 
 		await this.#loadAndMount(() => this.#dataSource.loadDefault());
+		nextPaint(() => {
+			this.#view.intro?.play();
+		});
 	}
 
 	async #exportPng() {
@@ -623,7 +661,6 @@ class App {
 			spheresEl: this.#dom.spheres,
 			legendEl: this.#dom.legend,
 			title: this.#state?.title ?? "",
-			lightPreset: this.#state?.light ?? "studio",
 			theme: this.#state?.theme ?? "neon",
 			onDone: () => {
 				const accent =

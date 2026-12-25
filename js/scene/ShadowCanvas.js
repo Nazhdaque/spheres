@@ -92,6 +92,7 @@ export default class ShadowCanvas {
 		const baselineY = snapshot?.baselineY ?? 0;
 		if (!measured.length) return;
 
+		const power = globalLight?.power ?? 1;
 		const isLightTheme = document.body.dataset.theme === "light";
 		const layerInverted =
 			this.#container.style.getPropertyValue("--layer-order") === "1";
@@ -144,26 +145,32 @@ export default class ShadowCanvas {
 		);
 
 		/* --- 2.2. Проход 1: Затмение бликов на затенённых сферах --- */
-		this.#updateSpecularOcclusion(items);
+		this.#updateSpecularOcclusion(items, power);
 
 		/* --- 2.3. Проход 2: Перспективные студийные тени на полу --- */
+		this.#floorCtx.save();
+		this.#floorCtx.globalAlpha = power;
 		for (const item of items) {
 			this.#drawFloorShadow(this.#floorCtx, item, isLightTheme);
 		}
+		this.#floorCtx.restore();
 
 		/* --- 2.4. Проход 3: Взаимные тени и цветовой рефлекс между сферами --- */
+		this.#sphereCtx.save();
+		this.#sphereCtx.globalAlpha = power;
 		this.#drawNeighborOcclusion(this.#sphereCtx, items, isLightTheme);
+		this.#sphereCtx.restore();
 	}
 
 	/* ==========================================================================
 	   3. РАСЧЁТ ЗАТМЕНИЯ БЛИКОВ В ТЕНИ СОСЕДНИХ ГИГАНТОВ (SPECULAR OCCLUSION)
 	   ========================================================================== */
-	#updateSpecularOcclusion(items) {
+	#updateSpecularOcclusion(items, power = 1) {
 		for (let i = 0; i < items.length; i++) {
 			const target = items[i];
 			if (target.isRaised) {
-				target.specular = 1;
-				this.#setSpecularProperty(target.el, "1");
+				target.specular = power;
+				this.#setSpecularProperty(target.el, power.toFixed(2));
 				continue;
 			}
 
@@ -201,8 +208,9 @@ export default class ShadowCanvas {
 				if (factor < minSpecular) minSpecular = factor;
 			}
 
-			target.specular = minSpecular;
-			this.#setSpecularProperty(target.el, minSpecular.toFixed(2));
+			const effective = minSpecular * power;
+			target.specular = effective;
+			this.#setSpecularProperty(target.el, effective.toFixed(2));
 		}
 	}
 
@@ -211,7 +219,6 @@ export default class ShadowCanvas {
 		this.#specularCache.set(el, formattedValue);
 		el.style.setProperty("--specular-opacity", formattedValue);
 	}
-
 	/* ==========================================================================
 	   4. ВЗАИМНЫЕ ТЕНИ И ЦВЕТОВОЙ РЕФЛЕКС МЕЖДУ СФЕРАМИ (NEIGHBOR OCCLUSION)
 	   ========================================================================== */

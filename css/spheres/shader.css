@@ -141,7 +141,7 @@ body[data-theme="neon"] .spheres[data-light="cool"] {
 	--text-contact-blur: calc(1px / var(--active-scale));
 
 	/* --- 4.3. Динамика контакта (Contact AO), отсвета (Bounce) и контрового канта --- */
-	--specular-opacity: 1;
+	--specular-opacity: var(--lamp-power, 1);
 	--effective-specular: min(
 		1,
 		calc(var(--specular-opacity) * var(--light-specular-boost))

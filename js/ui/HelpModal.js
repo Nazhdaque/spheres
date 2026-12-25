@@ -16,6 +16,7 @@ export default class HelpModal {
 	#dialog;
 	#closeBtn;
 	#onAction;
+	#onClose;
 	#leaveTimer = null;
 	#peekCenter = null;
 	#abortCtrl = new AbortController();
@@ -23,11 +24,15 @@ export default class HelpModal {
 	/* ==========================================================================
 	   1. ИНИЦИАЛИЗАЦИЯ И ЖИЗНЕННЫЙ ЦИКЛ
 	   ========================================================================== */
-	constructor(selector = "#help-modal", { onAction = null } = {}) {
+	constructor(
+		selector = "#help-modal",
+		{ onAction = null, onClose = null } = {},
+	) {
 		this.#dialog = document.querySelector(selector);
 		if (!this.#dialog) return;
 
 		this.#onAction = onAction;
+		this.#onClose = onClose;
 		this.#closeBtn = this.#dialog.querySelector(".help-modal__close");
 		this.#bindEvents();
 	}
@@ -39,6 +44,7 @@ export default class HelpModal {
 		this.#dialog = null;
 		this.#closeBtn = null;
 		this.#onAction = null;
+		this.#onClose = null;
 	}
 
 	/* ==========================================================================
@@ -67,13 +73,14 @@ export default class HelpModal {
 	}
 
 	showOnboardingIfFirstVisit() {
-		if (location.hash) return;
+		if (location.hash) return false;
 		try {
-			if (localStorage.getItem(HelpModal.#STORAGE_KEY)) return;
+			if (localStorage.getItem(HelpModal.#STORAGE_KEY)) return false;
 		} catch {
-			return;
+			return false;
 		}
 		this.open();
+		return true;
 	}
 
 	#markAsSeen() {
@@ -198,6 +205,7 @@ export default class HelpModal {
 			"close",
 			() => {
 				this.#exitPeek();
+				this.#onClose?.();
 			},
 			{ signal },
 		);
