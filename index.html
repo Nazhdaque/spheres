@@ -38,8 +38,8 @@
 	<link rel="icon"
 				type="image/svg+xml"
 				href="favicon.svg">
-  <script type="module" crossorigin src="/spheres/assets/index-DOlGLyoD.js"></script>
-  <link rel="stylesheet" crossorigin href="/spheres/assets/index-D2W05OAd.css">
+  <script type="module" crossorigin src="/spheres/assets/index-CuZrvOcy.js"></script>
+  <link rel="stylesheet" crossorigin href="/spheres/assets/index-CozQIR24.css">
 </head>
 
 <body>
@@ -67,8 +67,8 @@
 			</header>
 			<ul class="help-modal__bullets">
 				<li>Ваши данные, ваши цвета, ваш фон, ваш лого</li>
-				<li>Для живых демо и слайдов (полноэкранный скриншот = готовый слайд)</li>
-				<li>Моментально и очень просто: copy → paste → done!</li>
+				<li>Для живых демо и готовых слайдов одним нажатием кнопки</li>
+				<li>Моментально и очень просто: <code>copy</code> → <code>paste</code> → <code>done</code>!</li>
 				<li>Математически честные пропорции в <strong>сбалансированном</strong> диапазоне</li>
 				<li>Масштаб по площади, логарифму или диаметру</li>
 				<li>Понимает валюты, пробелы и сокращения (тыс., млн, млрд)</li>
@@ -93,9 +93,9 @@
 				<li>
 					Кликните в таблицу,
 					<span class="help-modal__key-line">
-						<kbd>Ctrl</kbd> + <kbd>A</kbd> → выделить все,
-						<kbd>Ctrl</kbd> + <kbd>C</kbd> → скопировать,
-						<kbd>Ctrl</kbd> + <kbd>V</kbd> → вставить сюда
+						<kbd data-mod>Ctrl</kbd> + <kbd>A</kbd> → выделить все,
+						<kbd data-mod>Ctrl</kbd> + <kbd>C</kbd> → скопировать,
+						<kbd data-mod>Ctrl</kbd> + <kbd>V</kbd> → вставить сюда
 					</span>
 				</li>
 				<li>
@@ -114,44 +114,52 @@
 			<h3>Сферы</h3>
 			<dl class="help-modal__list">
 				<div class="help-modal__row">
-					<dt><kbd data-action="spheres:compact">←</kbd> / <kbd data-action="spheres:spread">→</kbd></dt>
-					<dd>Сдвинуть / раздвинуть</dd>
+					<dt><kbd data-action="spheres:scale">S</kbd></dt>
+					<dd>Шкала: площадь / логарифм / диаметр</dd>
+				</div>
+				<div class="help-modal__row">
+					<dt><kbd data-action="spheres:sort">O</kbd></dt>
+					<dd>Сортировка: исходная / по возрастанию / по убыванию</dd>
+				</div>
+				<div class="help-modal__row">
+					<dt><kbd data-action="spheres:layer">↑</kbd></dt>
+					<dd>Наложение: справа / слева</dd>
 				</div>
 				<div class="help-modal__row">
 					<dt><kbd data-action="spheres:reverse">↓</kbd></dt>
 					<dd>Реверс: да / нет</dd>
 				</div>
 				<div class="help-modal__row">
-					<dt><kbd data-action="spheres:layer">↑</kbd></dt>
-					<dd>Наложение: слева / справа</dd>
+					<dt><kbd data-action="spheres:compact">←</kbd> <kbd data-action="spheres:spread">→</kbd></dt>
+					<dd>Сдвинуть / раздвинуть</dd>
 				</div>
 				<div class="help-modal__row">
-					<dt><kbd data-action="spheres:sort">O</kbd></dt>
-					<dd>Сортировка: по возрастанию / по убыванию / исходная</dd>
+					<dt><kbd data-action="spheres:wide">W</kbd></dt>
+					<dd>Ограничивать шириной экрана: да / нет</dd>
 				</div>
 				<div class="help-modal__row">
-					<dt><kbd data-action="spheres:scale">S</kbd></dt>
-					<dd>Шкала: площадь (по умолчанию) / логарифм / диаметр</dd>
+					<dt><kbd data-action="spheres:tooltips">T</kbd></dt>
+					<dd>Подсказки при наведении: вкл / выкл</dd>
+				</div>
+				<div class="help-modal__row">
+					<dt><kbd data-action="spheres:palette">P</kbd></dt>
+					<dd>Палитра: Авторская / Tailwind / Catppuccin / Nord / Баухаус / Монохром</dd>
 				</div>
 				<div class="help-modal__row">
 					<dt><kbd data-action="spheres:light">L</kbd></dt>
 					<dd>Свет: студийный / тёплый / холодный</dd>
 				</div>
 				<div class="help-modal__row">
-					<dt><kbd data-action="spheres:palette">P</kbd></dt>
-					<dd>Палитра: студийная / авторская / Tailwind / пастель / Okabe–Ito / Nord</dd>
-				</div>
-				<div class="help-modal__row">
-					<dt><kbd data-action="spheres:reset">R</kbd></dt>
-					<dd>Сбросить настройки сфер</dd>
-				</div>
-				<div class="help-modal__row">
-					<dt><kbd>Клик</kbd> или <kbd>Пробел</kbd> под фокусом</dt>
+					<dt><kbd>Клик</kbd> или <kbd>Пробел</kbd> в фокусе</dt>
 					<dd>Закрепить / открепить</dd>
 				</div>
 				<div class="help-modal__row">
 					<dt><kbd data-action="canvas:clearPins">Esc</kbd></dt>
 					<dd>Открепить все</dd>
+				</div>
+				<div class="help-modal__row">
+					<dt><kbd data-action="spheres:reset">R</kbd></dt>
+					<dd>Сбросить настройки сфер</dd>
 				</div>
 			</dl>
 		</section>
@@ -161,32 +169,32 @@
 			<h3>Легенда</h3>
 			<dl class="help-modal__list">
 				<div class="help-modal__row">
-					<dt><kbd data-mod>Shift</kbd> + <kbd data-action="legend:shrink">←</kbd> / <kbd
-								 data-action="legend:expand">→</kbd></dt>
-					<dd>Ширина: шире / уже</dd>
+					<dt><kbd data-mod>Shift</kbd> + <kbd data-action="legend:mode">0</kbd></dt>
+					<dd>Вид: колонки / строка</dd>
 				</div>
 				<div class="help-modal__row">
-					<dt><kbd data-mod>Shift</kbd> + <kbd data-action="legend:zoomIn">↑</kbd> / <kbd
-								 data-action="legend:zoomOut">↓</kbd></dt>
-					<dd>Размер: крупнее / мельче</dd>
+					<dt><kbd data-mod>Shift</kbd> + <kbd data-action="legend:colsUp">+</kbd> <kbd
+								 data-action="legend:colsDown">−</kbd></dt>
+					<dd>Количество колонок: больше / меньше</dd>
+				</div>
+				<div class="help-modal__row">
+					<dt><kbd data-mod>Shift</kbd> + <kbd data-action="legend:title">T</kbd> или <kbd
+								 data-action="legend:title">Клик</kbd> по заголовку</dt>
+					<dd>Заголовок: ввести / изменить</dd>
 				</div>
 				<div class="help-modal__row">
 					<dt><kbd data-mod>Shift</kbd> + <kbd data-action="legend:place">C</kbd></dt>
 					<dd>Позиция: по углам (по часовой)</dd>
 				</div>
 				<div class="help-modal__row">
-					<dt><kbd data-mod>Shift</kbd> + <kbd data-action="legend:title">T</kbd> или <kbd
-								 data-action="legend:title">Клик</kbd> по заголовку</dt>
-					<dd>Ввести / изменить заголовок</dd>
+					<dt><kbd data-mod>Shift</kbd> + <kbd data-action="legend:shrink">←</kbd> <kbd
+								 data-action="legend:expand">→</kbd></dt>
+					<dd>Ширина: уже / шире</dd>
 				</div>
 				<div class="help-modal__row">
-					<dt><kbd data-mod>Shift</kbd> + <kbd data-action="legend:mode">0</kbd></dt>
-					<dd>Вид: строка / колонки</dd>
-				</div>
-				<div class="help-modal__row">
-					<dt><kbd data-mod>Shift</kbd> + <kbd data-action="legend:colsUp">+</kbd> / <kbd
-								 data-action="legend:colsDown">−</kbd></dt>
-					<dd>Колонки: больше / меньше</dd>
+					<dt><kbd data-mod>Shift</kbd> + <kbd data-action="legend:zoomIn">↑</kbd> <kbd
+								 data-action="legend:zoomOut">↓</kbd></dt>
+					<dd>Размер: крупнее / мельче</dd>
 				</div>
 				<div class="help-modal__row">
 					<dt><kbd data-mod>Shift</kbd> + <kbd data-action="legend:toggle">L</kbd></dt>
@@ -198,6 +206,7 @@
 				</div>
 			</dl>
 		</section>
+
 		<!-- Колонка 3: Логотип и фон -->
 		<section class="help-modal__section">
 			<h3>Логотип и фон</h3>
@@ -211,7 +220,7 @@
 					<dd>Лого: скрыть / показать</dd>
 				</div>
 				<div class="help-modal__row">
-					<dt><kbd data-mod>Alt</kbd> + <kbd data-action="media:logoZoomOut">←</kbd> / <kbd
+					<dt><kbd data-mod>Alt</kbd> + <kbd data-action="media:logoZoomOut">←</kbd> <kbd
 								 data-action="media:logoZoomIn">→</kbd></dt>
 					<dd>Лого: размер меньше / больше</dd>
 				</div>
@@ -220,47 +229,44 @@
 					<dd>Свой фон (если есть): скрыть / показать</dd>
 				</div>
 				<div class="help-modal__row">
-					<dt><kbd data-mod>Alt</kbd> + <kbd data-action="media:bgBrightUp">↑</kbd> / <kbd
+					<dt><kbd data-mod>Alt</kbd> + <kbd data-action="media:bgBrightUp">↑</kbd> <kbd
 								 data-action="media:bgBrightDown">↓</kbd></dt>
 					<dd>Свой фон (если есть): яркость больше / меньше</dd>
 				</div>
 				<div class="help-modal__row">
 					<dt><kbd data-mod>Alt</kbd> + <kbd data-action="media:reset">R</kbd></dt>
-					<dd>Сбросить настройки лого и фона (а также скрыть их, если они есть)</dd>
+					<dd>Сбросить настройки лого и фона</dd>
 				</div>
 			</dl>
 		</section>
 
-		<!-- Колонка 4: Холст и управление -->
+		<!-- Колонка 4: Общее -->
 		<section class="help-modal__section">
-			<h3>Холст и управление</h3>
+			<h3>Общее</h3>
 			<dl class="help-modal__list">
 				<div class="help-modal__row">
-					<dt><kbd data-action="spheres:wide">W</kbd></dt>
-					<dd>Ограничивать сферы шириной экрана: да / нет</dd>
+					<dt><kbd data-action="spheres:mobile">V</kbd></dt>
+					<dd>Вертикальная раскладка: нет / да</dd>
 				</div>
 				<div class="help-modal__row">
-					<dt><kbd data-action="spheres:tooltips">T</kbd></dt>
-					<dd>Подсказки при наведении: вкл / выкл</dd>
-				</div>
-				<div class="help-modal__row">
-					<dt><kbd data-action="spheres:mobile">M</kbd></dt>
-					<dd>Мобильный вид: да / нет</dd>
-				</div>
-				<div class="help-modal__row">
-					<dt><kbd>Tab</kbd> + <kbd>Стрелки</kbd></dt>
-					<dd>Фокусировка и навигация с использованием клавиатуры</dd>
-				</div>
-				<div class="help-modal__row">
-					<dt><kbd data-mod>Shift</kbd> + <kbd data-mod>Alt</kbd> + <kbd data-action="canvas:resetAll">R</kbd></dt>
-					<dd>Полный сброс всех настроек и данных</dd>
+					<dt><kbd data-action="canvas:exportPng">E</kbd></dt>
+					<dd>Сохранить слайд в PNG</dd>
 				</div>
 				<div class="help-modal__row">
 					<dt><kbd data-action="help:close">H</kbd></dt>
 					<dd>Справка</dd>
 				</div>
+				<div class="help-modal__row">
+					<dt><kbd>Tab</kbd> + <kbd>Стрелки</kbd></dt>
+					<dd>Фокусировка и навигация с клавиатуры</dd>
+				</div>
+				<div class="help-modal__row">
+					<dt><kbd data-mod>Shift</kbd> + <kbd data-mod>Alt</kbd> + <kbd data-action="canvas:resetAll">R</kbd></dt>
+					<dd>Полный сброс всех настроек и данных</dd>
+				</div>
 			</dl>
 		</section>
+
 	</div>
 </dialog>
 </body>
