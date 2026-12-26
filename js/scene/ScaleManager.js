@@ -81,6 +81,9 @@ export default class ScaleManager {
 
 	#syncNeighbors() {
 		const { prevValue } = ScaleManager.#PROPS;
+		const hasSpread = this.#maxVal > this.#minVal && this.#minVal > 0;
+		const calcLog = ScaleManager.#MODE_PROPORTION.log;
+
 		for (let i = 0; i < this.#spheres.length; i++) {
 			const sphere = this.#spheres[i];
 			if (i === 0) {
@@ -88,6 +91,11 @@ export default class ScaleManager {
 			} else {
 				sphere.style.setProperty(prevValue, String(this.#values[i - 1]));
 			}
+
+			const logProp = hasSpread
+				? calcLog(this.#values[i], this.#minVal, this.#maxVal)
+				: 0;
+			sphere.style.setProperty("--log-proportion", logProp.toFixed(4));
 		}
 	}
 

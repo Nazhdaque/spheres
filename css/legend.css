@@ -25,6 +25,7 @@
 
 .legend[hidden] {
 	display: none;
+	pointer-events: none;
 }
 
 body[data-theme="light"] .legend {
@@ -33,7 +34,6 @@ body[data-theme="light"] .legend {
 
 body[data-theme="light"] .legend li.is-pinned {
 	color: oklch(from var(--c-main) calc(l * 0.56) calc(c * 1.05) h);
-	font-weight: 450;
 }
 
 body[data-mobile] .legend {
@@ -132,7 +132,6 @@ body[data-mobile] .legend ul {
 
 .legend li.is-pinned {
 	color: var(--c-main);
-	font-weight: 300;
 }
 
 /* ==========================================================================

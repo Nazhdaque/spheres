@@ -17,6 +17,10 @@
 	--rim-mid: var(--glass-edge-mid);
 	--rim-lo: var(--glass-edge-lo);
 
+	--glass-in-dur: 0.32s;
+	--glass-out-dur: 0.21s;
+	--glass-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
 	border: none;
 	color: var(--text-main);
 	font-family: inherit;
@@ -41,6 +45,79 @@
 		var(--surface-bg);
 	backdrop-filter: blur(var(--surface-blur)) saturate(1.25);
 	box-shadow: var(--glass-shadow);
+}
+
+/* --- 1.1. Единая оптическая анимация появления и скрытия --- */
+.legend,
+.help-modal,
+.tooltip[data-toast] {
+	opacity: 1;
+	transform: scale(1);
+	transition:
+		opacity var(--glass-in-dur) var(--glass-ease),
+		transform var(--glass-in-dur) var(--glass-ease),
+		display var(--glass-in-dur) allow-discrete,
+		overlay var(--glass-in-dur) allow-discrete;
+}
+
+.legend[hidden],
+.help-modal:not([open]),
+.tooltip[data-toast]:not(:popover-open) {
+	opacity: 0;
+	transform: scale(0.975);
+	transition:
+		opacity var(--glass-out-dur) ease,
+		transform var(--glass-out-dur) ease,
+		display var(--glass-out-dur) allow-discrete,
+		overlay var(--glass-out-dur) allow-discrete;
+}
+
+.tooltip:not([data-toast]) {
+	opacity: 0;
+	transition:
+		opacity var(--glass-out-dur) ease,
+		display var(--glass-out-dur) allow-discrete,
+		overlay var(--glass-out-dur) allow-discrete;
+}
+
+.tooltip:not([data-toast]):popover-open {
+	opacity: 1;
+	transition:
+		opacity var(--glass-in-dur) var(--glass-ease),
+		display var(--glass-in-dur) allow-discrete,
+		overlay var(--glass-in-dur) allow-discrete;
+}
+
+@starting-style {
+	.legend:not([hidden]),
+	.help-modal[open],
+	.tooltip[data-toast]:popover-open {
+		opacity: 0;
+		transform: scale(0.975);
+	}
+
+	.tooltip:not([data-toast]):popover-open {
+		opacity: 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.legend,
+	.help-modal,
+	.tooltip[data-toast],
+	.legend[hidden],
+	.help-modal:not([open]),
+	.tooltip[data-toast]:not(:popover-open) {
+		transform: none;
+	}
+
+	@starting-style {
+		.legend:not([hidden]),
+		.help-modal[open],
+		.tooltip[data-toast]:popover-open {
+			transform: none;
+		}
+	}
 }
 
 /* Полированная фаска 1px по контуру стеклянной поверхности */

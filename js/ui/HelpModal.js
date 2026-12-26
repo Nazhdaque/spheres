@@ -72,13 +72,17 @@ export default class HelpModal {
 		else this.open();
 	}
 
-	showOnboardingIfFirstVisit() {
+	isFirstVisit() {
 		if (location.hash) return false;
 		try {
-			if (localStorage.getItem(HelpModal.#STORAGE_KEY)) return false;
+			return !localStorage.getItem(HelpModal.#STORAGE_KEY);
 		} catch {
 			return false;
 		}
+	}
+
+	showOnboardingIfFirstVisit() {
+		if (!this.isFirstVisit()) return false;
 		this.open();
 		return true;
 	}
@@ -118,6 +122,11 @@ export default class HelpModal {
 
 		const cx = (minLeft + maxRight) / 2;
 		const cy = (minTop + maxBottom) / 2;
+		const halfSpan = Math.max(
+			(maxRight - minLeft) / 2,
+			(maxBottom - minTop) / 2,
+		);
+		const peekRadius = Math.max(32, Math.min(56, Math.round(halfSpan + 16)));
 		const dialogRect = this.#dialog.getBoundingClientRect();
 
 		this.#peekCenter = { x: cx, y: cy };
@@ -129,6 +138,7 @@ export default class HelpModal {
 			"--peek-y",
 			`${Math.round(cy - dialogRect.top)}px`,
 		);
+		this.#dialog.style.setProperty("--peek-r", `${peekRadius}px`);
 		this.#dialog.setAttribute("data-peek", "");
 	}
 
@@ -137,6 +147,7 @@ export default class HelpModal {
 		this.#leaveTimer = null;
 		this.#peekCenter = null;
 		this.#dialog?.removeAttribute("data-peek");
+		this.#dialog?.style.removeProperty("--peek-r");
 	}
 
 	/* ==========================================================================

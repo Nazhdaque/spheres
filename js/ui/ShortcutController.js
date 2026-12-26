@@ -28,7 +28,7 @@ export default class ShortcutController {
 	#abortCtrl = new AbortController();
 
 	/* ==========================================================================
-	   1. ИНИЦИАЛИЗАЛИЗАЦИЯ И ЖИЗНЕННЫЙ ЦИКЛ
+	   1. ИНИЦИАЛИЗАЦИЯ И ЖИЗНЕННЫЙ ЦИКЛ
 	   ========================================================================== */
 	constructor({
 		spheresEl,
@@ -51,10 +51,12 @@ export default class ShortcutController {
 		onEditTitle,
 		onLegendLayoutChange,
 		onClearPins,
+		onSkipIntro,
 		onResetSpheres,
 		onResetLegend,
 		onResetMedia,
 		onReset,
+		onHardReload,
 		onExportPng,
 	}) {
 		this.#spheresEl = spheresEl;
@@ -78,10 +80,12 @@ export default class ShortcutController {
 			onEditTitle,
 			onLegendLayoutChange,
 			onClearPins,
+			onSkipIntro,
 			onResetSpheres,
 			onResetLegend,
 			onResetMedia,
 			onReset,
+			onHardReload,
 			onExportPng,
 		};
 
@@ -356,6 +360,15 @@ export default class ShortcutController {
 	}
 
 	#handleKeyDown(e) {
+		const isHardReload =
+			((e.ctrlKey || e.metaKey) && e.shiftKey && e.code === "KeyR") ||
+			((e.ctrlKey || e.metaKey || e.shiftKey) && e.code === "F5");
+
+		if (isHardReload) {
+			this.#callbacks.onHardReload?.();
+			return;
+		}
+
 		if ((e.ctrlKey || e.metaKey) && e.code === "KeyS") {
 			e.preventDefault();
 			this.execute("canvas:exportPng");
@@ -363,6 +376,13 @@ export default class ShortcutController {
 		}
 
 		if (isTypingTarget(e.target) || e.ctrlKey || e.metaKey) return;
+
+		if (e.key === "Escape" && this.#callbacks.onSkipIntro?.()) {
+			e.preventDefault();
+			return;
+		}
+
+		if (!e.shiftKey && !e.altKey && this.#isIntroLocked()) return;
 
 		if (!e.shiftKey && !e.altKey && e.code === "KeyH") {
 			e.preventDefault();
@@ -392,6 +412,10 @@ export default class ShortcutController {
 
 		e.preventDefault();
 		this.execute(actionId);
+	}
+
+	#isIntroLocked() {
+		return document.body.hasAttribute("data-intro");
 	}
 
 	#resolveActionId({ code, shiftKey, altKey }) {

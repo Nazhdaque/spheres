@@ -13,11 +13,14 @@ export default class Lumen {
 
 	#target = { x: 0.28, y: 0.72, z: 0.65 };
 	#current = { x: 0.28, y: 0.72, z: 0.65 };
+	#vw = window.innerWidth || 1;
+	#vh = window.innerHeight || 1;
 	#rafId = null;
 	#keepAliveUntil = 0;
 	#introLocked = false;
 	#pendingPointer = null;
 	#lampPower = 1;
+	#engravedCache = null;
 	#abortCtrl = new AbortController();
 
 	/* ==========================================================================
@@ -37,21 +40,29 @@ export default class Lumen {
 		this.#bindEvents();
 	}
 
+	get isIntroActive() {
+		return this.#introLocked;
+	}
+
 	destroy() {
 		this.#abortCtrl.abort();
 		if (this.#rafId !== null) {
 			cancelAnimationFrame(this.#rafId);
 			this.#rafId = null;
 		}
+		document.body.removeAttribute("data-intro");
+		document.body.style.removeProperty("--lamp-power");
+		this.#engravedCache = null;
 		this.#shadows?.destroy();
 		this.#shadows = null;
 		this.#container = null;
 	}
 
-	beginIntro(startPos, power = 0.08) {
+	beginIntro(startPos, power = 0.02) {
 		this.#introLocked = true;
 		this.#pendingPointer = null;
 		this.#lampPower = power;
+		document.body.setAttribute("data-intro", "");
 		if (startPos) {
 			this.setVirtualLamp(startPos, power);
 		}
@@ -73,6 +84,8 @@ export default class Lumen {
 	endIntro() {
 		this.#introLocked = false;
 		this.#lampPower = 1;
+		document.body.removeAttribute("data-intro");
+		document.body.style.removeProperty("--lamp-power");
 		this.#container?.style.removeProperty("--lamp-power");
 		if (this.#pendingPointer) {
 			const { x, y } = this.#pendingPointer;
@@ -83,8 +96,10 @@ export default class Lumen {
 	}
 
 	refresh() {
+		this.#engravedCache = null;
 		this.#keepAlive(450);
 	}
+
 	/* ==========================================================================
 	   2. ОБРАБОТКА СОБЫТИЙ И ПЛАНИРОВЩИК КАДРОВ (RAF LOOP)
 	   ========================================================================== */
@@ -112,6 +127,7 @@ export default class Lumen {
 		window.addEventListener(
 			"keydown",
 			() => {
+				this.#engravedCache = null;
 				this.#keepAlive(450);
 			},
 			{ passive: true, signal },
@@ -120,7 +136,28 @@ export default class Lumen {
 		window.addEventListener(
 			"resize",
 			() => {
+				this.#vw = window.innerWidth || 1;
+				this.#vh = window.innerHeight || 1;
+				this.#engravedCache = null;
 				this.#keepAlive(150);
+			},
+			{ passive: true, signal },
+		);
+
+		const helpModal = document.getElementById("help-modal");
+		helpModal?.addEventListener(
+			"close",
+			() => {
+				this.#engravedCache = null;
+				this.#keepAlive(500);
+			},
+			{ signal },
+		);
+		helpModal?.querySelector(".help-modal__grid")?.addEventListener(
+			"scroll",
+			() => {
+				this.#engravedCache = null;
+				this.#startLoop();
 			},
 			{ passive: true, signal },
 		);
@@ -148,6 +185,22 @@ export default class Lumen {
 			},
 			{ passive: true, signal },
 		);
+
+		this.#container?.addEventListener(
+			"transitionrun",
+			() => {
+				this.#keepAlive(480);
+			},
+			{ passive: true, signal },
+		);
+
+		this.#container?.addEventListener(
+			"transitionend",
+			() => {
+				this.#keepAlive(120);
+			},
+			{ passive: true, signal },
+		);
 	}
 
 	#updateTarget(clientX, clientY) {
@@ -156,11 +209,8 @@ export default class Lumen {
 			return;
 		}
 
-		const vw = window.innerWidth || 1;
-		const vh = window.innerHeight || 1;
-
-		const rawX = clientX / vw;
-		const rawY = 1 - clientY / vh;
+		const rawX = clientX / this.#vw;
+		const rawY = 1 - clientY / this.#vh;
 
 		const x = this.#clamp(rawX);
 		const y = this.#clamp(rawY);
@@ -216,10 +266,22 @@ export default class Lumen {
 			this.#rafId = null;
 		}
 	}
-
 	/* ==========================================================================
 	   3. РАСЧЁТ ПАРАЛЛАКСА СВЕТА, БЛИКОВ СТЕКЛА И СБОР ГЕОМЕТРИИ СФЕР
 	   ========================================================================== */
+	#getHelpEngraved(helpEl) {
+		if (this.#engravedCache) return this.#engravedCache;
+
+		const items = helpEl.querySelectorAll(
+			".help-modal__header, .help-modal__row:not(:last-child), .help-modal__close, kbd, code",
+		);
+		this.#engravedCache = Array.from(items, el => {
+			const rect = el.getBoundingClientRect();
+			return { el, left: rect.left, top: rect.top, width: rect.width };
+		});
+		return this.#engravedCache;
+	}
+
 	#updateGlassSheen(lampX, lampY) {
 		const surfaces = document.querySelectorAll(
 			".legend, #help-modal[open], .tooltip:popover-open",
@@ -242,23 +304,17 @@ export default class Lumen {
 			);
 
 			if (el.id === "help-modal") {
-				const engraved = el.querySelectorAll(
-					".help-modal__header, .help-modal__row:not(:last-child), .help-modal__close, kbd, code",
-				);
-				const rects = Array.from(engraved, item =>
-					item.getBoundingClientRect(),
-				);
-
+				const engraved = this.#getHelpEngraved(el);
 				for (let i = 0; i < engraved.length; i++) {
-					const r = rects[i];
-					if (!r.width) continue;
-					engraved[i].style.setProperty(
+					const item = engraved[i];
+					if (!item.width) continue;
+					item.el.style.setProperty(
 						"--el-sheen-x",
-						`${(lampX - r.left).toFixed(1)}px`,
+						`${(lampX - item.left).toFixed(1)}px`,
 					);
-					engraved[i].style.setProperty(
+					item.el.style.setProperty(
 						"--el-sheen-y",
-						`${(lampY - r.top).toFixed(1)}px`,
+						`${(lampY - item.top).toFixed(1)}px`,
 					);
 				}
 			}
@@ -293,45 +349,57 @@ export default class Lumen {
 			baselineY = Math.max(...measured.map(m => m.rect.bottom));
 		}
 
+		for (const item of measured) {
+			if (!item.isRaised && baselineY - item.rect.bottom > 2) {
+				item.isRaised = true;
+			}
+		}
+
 		return { measured, baselineY, total };
 	}
 
 	#apply({ x, y, z }) {
 		if (!this.#container) return;
 
-		const vw = window.innerWidth || 1;
-		const vh = window.innerHeight || 1;
+		const vw = this.#vw;
+		const vh = this.#vh;
 		const lampX = x * vw;
 		const lampY = (1 - y) * vh;
+
+		this.#updateGlassSheen(lampX, lampY);
+
+		const helpModal = document.getElementById("help-modal");
+		if (helpModal?.open && !helpModal.hasAttribute("data-peek")) {
+			return;
+		}
 
 		const posX = x.toFixed(4);
 		const posY = y.toFixed(4);
 		const posZ = z.toFixed(4);
+		const powerStr = this.#lampPower.toFixed(4);
 
 		document.body.style.setProperty("--light-pos-x", posX);
 		document.body.style.setProperty("--light-pos-y", posY);
+		document.body.style.setProperty("--lamp-power", powerStr);
 
 		this.#container.style.setProperty("--light-pos-x", posX);
 		this.#container.style.setProperty("--light-pos-y", posY);
 		this.#container.style.setProperty("--light-pos-z", posZ);
-		this.#container.style.setProperty(
-			"--lamp-power",
-			this.#lampPower.toFixed(4),
-		);
-		this.#updateGlassSheen(lampX, lampY);
+		this.#container.style.setProperty("--lamp-power", powerStr);
 
 		const { measured, baselineY, total } = this.#measureSpheres();
 		const backAmount = Math.max(0, (y - 0.78) / 0.21);
 
 		const sceneSnapshot = [];
 		for (const m of measured) {
-			const { el, rect } = m;
+			const { el, rect, isRaised } = m;
 			const cx = rect.left + rect.width / 2;
 			const cy = rect.top + rect.height / 2;
+			const contactY = isRaised ? baselineY : rect.bottom;
 
 			const deltaX = (lampX - cx) / vw;
 			const deltaY = (cy - lampY) / vh;
-			const floorDeltaY = (baselineY - lampY) / vh;
+			const floorDeltaY = (contactY - lampY) / vh;
 
 			const lx = this.#clamp(0.5 + deltaX * 1.15, -0.18, 1.18);
 			const ly = this.#clamp(

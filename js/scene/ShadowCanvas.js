@@ -111,14 +111,25 @@ export default class ShadowCanvas {
 				const planeOffset = (baseDepth - 0.5) * 2.5;
 				const zRank = isPinned && isHovered ? 1000 : baseDepth * 100;
 
-				const radius = widthPx / 2;
+				const baseRadius = widthPx / 2;
 				const currentRadius = rect.width / 2;
 				const baseCenterX = rect.left + rect.width / 2;
 				const currentCenterY = rect.top + rect.height / 2;
 
-				const floorY = baselineY + planeOffset;
+				const isFocusTarget = Boolean(
+					isHovered || el.classList.contains("legend-active"),
+				);
+				const isRaised = Boolean(
+					localLight &&
+					(isFocusTarget ||
+						isPinned ||
+						(baselineY > 0 && rect.bottom < baselineY - 2)),
+				);
+				const floorY = (isRaised ? baselineY : rect.bottom) + planeOffset;
 				const liftPx = Math.max(0, floorY - rect.bottom);
-				const liftFactor = Math.min(1, liftPx / Math.max(12, radius * 0.65));
+				const liftFactor = Math.min(1, liftPx / 42);
+				const radius =
+					baseRadius + (currentRadius - baseRadius) * (1 - liftFactor * 0.35);
 
 				return {
 					el,
@@ -128,10 +139,8 @@ export default class ShadowCanvas {
 					floorY,
 					radius,
 					currentRadius,
-					isRaised: Boolean(
-						localLight &&
-						(isHovered || isPinned || el.classList.contains("legend-active")),
-					),
+					isFocusTarget,
+					isRaised,
 					liftFactor,
 					specular: 1,
 					lightX: light.x,
@@ -143,6 +152,8 @@ export default class ShadowCanvas {
 				};
 			},
 		);
+
+		this.#updateOccludingSpheres(items);
 
 		/* --- 2.2. Проход 1: Затмение бликов на затенённых сферах --- */
 		this.#updateSpecularOcclusion(items, power);
@@ -162,6 +173,32 @@ export default class ShadowCanvas {
 		this.#sphereCtx.restore();
 	}
 
+	#updateOccludingSpheres(items) {
+		const raisedItems = items.filter(item => item.isRaised);
+
+		for (const item of items) {
+			let shouldFade = false;
+
+			if (!item.isFocusTarget && raisedItems.length > 0) {
+				for (const raised of raisedItems) {
+					if (raised === item || item.zRank <= raised.zRank) continue;
+
+					const dist = Math.hypot(
+						item.baseCenterX - raised.baseCenterX,
+						item.currentCenterY - raised.currentCenterY,
+					);
+					const threshold = item.isRaised ? 0.85 : 0.92;
+					if (dist < (raised.currentRadius + item.currentRadius) * threshold) {
+						shouldFade = true;
+						break;
+					}
+				}
+			}
+
+			item.el.classList.toggle("is-occluding", shouldFade);
+		}
+	}
+
 	/* ==========================================================================
 	   3. РАСЧЁТ ЗАТМЕНИЯ БЛИКОВ В ТЕНИ СОСЕДНИХ ГИГАНТОВ (SPECULAR OCCLUSION)
 	   ========================================================================== */
@@ -178,7 +215,7 @@ export default class ShadowCanvas {
 			for (let j = 0; j < items.length; j++) {
 				if (i === j) continue;
 				const blocker = items[j];
-				if (blocker.currentRadius <= target.currentRadius * 1.15) continue;
+				if (blocker.currentRadius < target.currentRadius * 0.95) continue;
 
 				const isBlockerBehind = blocker.zRank < target.zRank;
 				const zExposure = isBlockerBehind
@@ -187,13 +224,24 @@ export default class ShadowCanvas {
 
 				if (zExposure <= 0.02) continue;
 
-				const shadowCenter =
+				const shadowCenterX =
 					blocker.baseCenterX + blocker.rayX * blocker.currentRadius * 0.85;
-				const dist = Math.abs(target.baseCenterX - shadowCenter);
+				const shadowCenterY =
+					blocker.currentCenterY + blocker.rayY * blocker.currentRadius * 0.65;
+				const dist = Math.hypot(
+					target.baseCenterX - shadowCenterX,
+					target.currentCenterY - shadowCenterY,
+				);
 
 				const heightAttenuation = 1 - blocker.liftFactor * 0.35;
-				const umbra = blocker.currentRadius * 0.82 * heightAttenuation;
-				const penumbra = blocker.currentRadius * 1.7 * heightAttenuation;
+				const umbra =
+					(blocker.currentRadius + target.currentRadius * 0.35) *
+					0.85 *
+					heightAttenuation;
+				const penumbra =
+					(blocker.currentRadius + target.currentRadius * 0.65) *
+					1.35 *
+					heightAttenuation;
 
 				let rawOcclusion = 0;
 				if (dist <= umbra) {
@@ -219,6 +267,7 @@ export default class ShadowCanvas {
 		this.#specularCache.set(el, formattedValue);
 		el.style.setProperty("--specular-opacity", formattedValue);
 	}
+
 	/* ==========================================================================
 	   4. ВЗАИМНЫЕ ТЕНИ И ЦВЕТОВОЙ РЕФЛЕКС МЕЖДУ СФЕРАМИ (NEIGHBOR OCCLUSION)
 	   ========================================================================== */
@@ -236,9 +285,10 @@ export default class ShadowCanvas {
 
 			for (let j = i + 1; j < sorted.length; j++) {
 				const caster = sorted[j];
+
 				const zGap = Math.max(
-					0.15,
-					Math.min(1, (caster.zRank - receiver.zRank) / 40),
+					0.48,
+					Math.min(1, (caster.zRank - receiver.zRank) / 35),
 				);
 
 				const liftShift = 1 + caster.liftFactor * 0.25;
@@ -438,13 +488,14 @@ export default class ShadowCanvas {
 		const tipOffsetY =
 			depthDelta * radius * depthMult * (0.65 + 0.35 * sizeScale);
 
-		const spreadMult = 1 + liftFactor * 0.38;
+		const spreadMult = 1 + liftFactor * 0.65;
 
 		/* --- 5.2. Единый перспективный конус полутени вдоль луча --- */
 		const steps = 6;
 		const basePlumeAlpha = isLightTheme ? 0.44 : 0.7;
 		const plumeAlpha =
-			(basePlumeAlpha - liftFactor * 0.22) *
+			basePlumeAlpha *
+			(1 - liftFactor * 0.58) *
 			(0.78 + 0.22 * elevation) *
 			themeAlphaScale;
 

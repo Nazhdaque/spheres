@@ -61,7 +61,6 @@ class App {
 
 	#appAbortCtrl = null;
 	#mountGen = 0;
-	#pendingIntro = false;
 	#mobilePinned = false;
 	#mobileQuery = window.matchMedia("(width <= 992px)");
 
@@ -85,12 +84,6 @@ class App {
 		this.#helpModal?.destroy();
 		this.#helpModal = new HelpModal("#help-modal", {
 			onAction: actionId => this.#view.shortcuts?.execute(actionId),
-			onClose: () => {
-				if (this.#pendingIntro) {
-					this.#pendingIntro = false;
-					this.#view.intro?.play();
-				}
-			},
 		});
 
 		this.#tooltip?.destroy();
@@ -109,7 +102,7 @@ class App {
 		this.#bindViewportEvents(signal);
 
 		await this.#loadAndMount(() => this.#dataSource.loadInitial(), {
-			showOnboarding: true,
+			isInitialLoad: true,
 		});
 	}
 
@@ -153,7 +146,7 @@ class App {
 		this.#hoveredPair = null;
 	}
 
-	async #loadAndMount(loader, { showOnboarding = false } = {}) {
+	async #loadAndMount(loader, { isInitialLoad = false } = {}) {
 		const gen = ++this.#mountGen;
 		await this.#runSafely(async () => {
 			if (document.readyState !== "complete") {
@@ -166,17 +159,25 @@ class App {
 			this.#mount(parsed);
 			this.#view.lumen?.refresh();
 
-			if (showOnboarding) {
-				const opened = this.#helpModal?.showOnboardingIfFirstVisit();
-				if (opened) {
-					this.#pendingIntro = true;
-				} else {
-					nextPaint(() => {
-						if (gen === this.#mountGen) this.#view.intro?.play();
-					});
-				}
+			if (isInitialLoad) {
+				nextPaint(() => {
+					if (gen === this.#mountGen) this.#playInitialIntro();
+				});
 			}
 		});
+	}
+
+	#playInitialIntro() {
+		const firstVisit = Boolean(this.#helpModal?.isFirstVisit());
+		const isDarkScene = this.#state?.theme !== "light";
+		const openHelpAfter = firstVisit ? () => this.#helpModal?.open() : null;
+
+		if (!isDarkScene || !this.#view.intro) {
+			openHelpAfter?.();
+			return;
+		}
+
+		this.#view.intro.play({ onComplete: openHelpAfter });
 	}
 
 	async #handleIncomingRaw(raw) {
@@ -201,13 +202,32 @@ class App {
 	}
 
 	#mount(parsed) {
+		const prev = this.#state;
+		const wasLegendHidden = Boolean(this.#dom.legend?.hidden);
+
 		this.#teardownView();
 
-		const explicitMobile = parsed.meta.mobile ?? this.#baseSettings.mobile;
+		const explicitMobile =
+			parsed.meta.mobile ??
+			(this.#mobilePinned ? prev?.mobile : this.#baseSettings.mobile);
 		this.#mobilePinned = explicitMobile !== null;
 
 		this.#state = {
 			...this.#baseSettings,
+			...(prev && {
+				theme: prev.theme,
+				scale: prev.scale,
+				sort: prev.sort,
+				light: prev.light,
+				palette: prev.palette,
+				reverse: prev.reverse,
+				layerOrder: prev.layerOrder,
+				wide: prev.wide,
+				compact: prev.compact,
+				overlapRatio: prev.overlapRatio,
+				legendPlace: prev.legendPlace,
+				legendZoom: prev.legendZoom,
+			}),
 			...parsed.meta,
 			tooltips: this.#tooltip?.enabled ?? this.#baseSettings.tooltips,
 			mobile: Boolean(explicitMobile ?? this.#mobileQuery.matches),
@@ -216,6 +236,7 @@ class App {
 		this.#applyTheme(this.#state.theme);
 
 		const rendered = DomRenderer.render(parsed, this.#rootEl, this.#state);
+		rendered.legendWrapper.hidden = wasLegendHidden;
 		this.#applyLegendLayoutState(rendered.legendLayout);
 
 		document.title = rendered.title || this.#defaultTitle;
@@ -243,6 +264,10 @@ class App {
 				legendEl: legendsArr[domIdx],
 			};
 		});
+
+		if (this.#state.palette !== this.#baseSettings.palette) {
+			this.#applyPalette(this.#state.palette, { useCustomColors: true });
+		}
 
 		const lumen = new Lumen(this.#dom.spheres, { ease: 0.11 });
 
@@ -282,13 +307,23 @@ class App {
 				onEditTitle: () => this.#startTitleEdit(),
 				onLegendLayoutChange: () => this.#refreshLayout(),
 				onClearPins: () => this.#clearAllPins(),
+				onSkipIntro: () => {
+					if (!this.#view.lumen?.isIntroActive) return false;
+					this.#view.intro?.cancel();
+					return true;
+				},
 				onResetSpheres: () => this.#resetSpheres(),
 				onResetLegend: () => this.#resetLegend(),
 				onResetMedia: () => this.#media?.resetAdjustments(),
 				onReset: () => this.#resetAll(),
+				onHardReload: () => this.#prepareHardReload(),
 				onExportPng: () => this.#exportPng(),
 			}),
 		};
+
+		if (this.#state.sort !== "none") {
+			this.#applyOrder();
+		}
 
 		this.#dom.spheres?.setAttribute("data-no-transition", "");
 		this.#refreshLayout({ checkCollision: true, resetScroll: true });
@@ -638,18 +673,28 @@ class App {
 	}
 
 	async #resetAll() {
-		this.#teardownView();
 		this.#media?.reset();
 		this.#applyTheme(this.#baseSettings.theme);
 		this.#tooltip?.setEnabled(this.#baseSettings.tooltips);
+		if (this.#state) {
+			this.#state.wide = this.#baseSettings.wide;
+			this.#mobilePinned = false;
+		}
+		this.#resetSpheres();
+		this.#resetLegend();
+		this.#clearAllPins();
+
+		if (this.#state?.theme !== "light") {
+			nextPaint(() => {
+				this.#view.intro?.play();
+			});
+		}
+	}
+
+	#prepareHardReload() {
 		if (location.hash) {
 			history.replaceState(null, "", location.pathname + location.search);
 		}
-
-		await this.#loadAndMount(() => this.#dataSource.loadDefault());
-		nextPaint(() => {
-			this.#view.intro?.play();
-		});
 	}
 
 	async #exportPng() {

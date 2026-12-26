@@ -16,12 +16,6 @@
 	font-weight: 260;
 	line-height: 1.25;
 	pointer-events: none;
-
-	opacity: 0;
-	transition:
-		opacity 0.16s ease,
-		overlay 0.16s allow-discrete,
-		display 0.16s allow-discrete;
 }
 
 /* Цветная фаска строго в цвет активного шара во всех темах */
@@ -49,20 +43,12 @@
 
 .tooltip[data-toast] {
 	inset: auto var(--edge-inset, 1.5rem) var(--edge-inset, 1.5rem) auto;
-	transform: none;
 }
 
 .tooltip:popover-open {
 	display: flex;
 	align-items: center;
 	gap: 0.65em;
-	opacity: 1;
-}
-
-@starting-style {
-	.tooltip:popover-open {
-		opacity: 0;
-	}
 }
 
 .tooltip::before {

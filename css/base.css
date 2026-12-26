@@ -47,16 +47,40 @@ body {
 	font-family: Geologica;
 	color: var(--text-main);
 	font-weight: 100;
+	--lx: var(--light-pos-x, 0.5);
+	--ly: var(--light-pos-y, 0.72);
+	--stage-power: var(--lamp-power, 1);
+	--back-glow: clamp(0, calc((var(--ly) - 0.65) * 2.85), 1);
+	--floor-shield: calc(1 - var(--back-glow) * 0.28);
+
+	--stage-glow-center: color-mix(
+		in oklch,
+		var(--dimmed-glow-center)
+			calc((18% + 82% * var(--stage-power)) * (1 + var(--back-glow) * 0.08)),
+		var(--bg-vignette-edge)
+	);
+	--stage-glow-edge: color-mix(
+		in oklch,
+		var(--dimmed-glow-edge) calc(28% + 72% * var(--stage-power)),
+		var(--bg-vignette-edge)
+	);
+	--stage-floor-glow: color-mix(
+		in oklch,
+		var(--bg-floor-glow) calc(var(--stage-power) * var(--floor-shield) * 68%),
+		transparent
+	);
 	background:
 		radial-gradient(
-			ellipse 88% 38% at 50% 62%,
-			var(--bg-floor-glow) 0%,
+			ellipse calc(84% - var(--ly) * 12%)
+				calc(36% + abs(calc(var(--ly) - 0.55)) * 18%) at
+				calc(61% - var(--lx) * 22%) calc(58% + var(--ly) * 9%),
+			var(--stage-floor-glow) 0%,
 			transparent 76%
 		),
 		radial-gradient(
-			circle at 50% 48%,
-			var(--dimmed-glow-center) 0%,
-			var(--dimmed-glow-edge) var(--calculated-radius),
+			circle at calc(46% + var(--lx) * 8%) calc(53% - var(--ly) * 8%),
+			var(--stage-glow-center) 0%,
+			var(--stage-glow-edge) var(--calculated-radius),
 			var(--bg-vignette-edge) 100%
 		),
 		var(--bg-color);
@@ -85,6 +109,7 @@ body[data-custom-bg] {
 
 body[data-custom-bg]::before {
 	--dim-factor: max(0, calc(1 - var(--bg-brightness, 1)));
+	--stage-bg-dim: calc(0.22 + 0.78 * var(--lamp-power, 1));
 
 	content: "";
 	position: fixed;
@@ -95,10 +120,16 @@ body[data-custom-bg]::before {
 	background-size: cover;
 	background-position: center;
 	background-repeat: no-repeat;
-	filter: brightness(var(--bg-brightness, 1))
+	filter: brightness(calc(var(--bg-brightness, 1) * var(--stage-bg-dim)))
 		contrast(calc(1 + var(--dim-factor) * 0.22))
 		saturate(calc(1 + var(--dim-factor) * 0.18));
 	transition: filter 0.2s ease;
+}
+
+body[data-intro] .spheres,
+body[data-intro] .legend,
+body[data-intro] .logo {
+	pointer-events: none;
 }
 
 body[data-mobile] {

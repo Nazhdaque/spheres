@@ -10,11 +10,11 @@
 	pointer-events: none;
 	opacity: 0.045;
 	mix-blend-mode: overlay;
-	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://w3.org' width='140' height='140'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
 	background-size: 140px 140px;
 }
 
-/* --- 5.2. Треугольная зона удержания клика под поднятым шаром (::after) --- */
+/* --- 5.2. Оптическая ножка удержания курсора строго в проекции шара (::after) --- */
 .spheres > *::after {
 	content: "";
 	position: absolute;
@@ -22,33 +22,62 @@
 	right: 0;
 	bottom: 0;
 	margin-inline: auto;
-	width: 33%;
+	width: calc(100% / var(--scale-factor));
 	pointer-events: none;
 	background: transparent;
 }
 
 .spheres > *:hover::after {
 	pointer-events: auto;
-	top: 75%;
-	bottom: -33%;
-	clip-path: polygon(0% 0%, 100% 0%, 65% 100%, 35% 100%);
+	top: 50%;
+	bottom: calc(var(--jump-height) / var(--scale-factor));
 }
 
 /* --- 5.3. Поднятие сферы (наведение, активная легенда, закрепление) --- */
+.spheres > * {
+	transition:
+		width 0.4s cubic-bezier(0.25, 1, 0.5, 1),
+		margin-inline-start 0.4s cubic-bezier(0.25, 1, 0.5, 1),
+		transform 0.36s cubic-bezier(0.25, 1, 0.5, 1),
+		opacity 0.26s ease;
+}
+
 .spheres > *:hover,
 .spheres > *.legend-active,
 .spheres > *.is-pinned {
 	--ao-opacity: 0;
 	--active-scale: var(--scale-factor);
+	letter-spacing: 0.001em;
 	transform: translate3d(0, var(--jump-height), 0)
 		scale(var(--scale-factor), var(--scale-factor));
+	text-shadow:
+		0 calc(1px / var(--active-scale))
+			max(1.1px, calc(1.8px / var(--active-scale))) oklch(0 0 0 / 0.52),
+		calc(var(--text-shadow-x) / var(--active-scale))
+			calc(var(--text-shadow-y) / var(--active-scale))
+			max(1.5px, var(--text-shadow-blur)) oklch(0 0 0 / 0.42);
+	transition:
+		width 0.4s cubic-bezier(0.25, 1, 0.5, 1),
+		margin-inline-start 0.4s cubic-bezier(0.25, 1, 0.5, 1),
+		transform 0.42s cubic-bezier(0.22, 1.08, 0.36, 1),
+		opacity 0.24s ease;
 }
 
 .spheres > *.is-pinned:hover {
 	z-index: 999;
 }
 
-/* --- 5.4. Клавиатурный фокус (WAI-ARIA) --- */
+/* --- 5.4. Оптическое просветление только реально перекрывающей сферы --- */
+.spheres > *.is-occluding {
+	opacity: 0.22;
+	pointer-events: none;
+}
+
+.spheres:not(:has(> :hover)) > *.is-pinned.is-occluding {
+	pointer-events: auto;
+}
+
+/* --- 5.5. Клавиатурный фокус (WAI-ARIA) --- */
 .spheres:focus-visible,
 .spheres > *:focus-visible {
 	outline: none;

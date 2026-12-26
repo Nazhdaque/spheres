@@ -24,6 +24,7 @@
 
 	--peek-x: 50%;
 	--peek-y: 50%;
+	--peek-r: 1.75rem;
 	--iris-inner: 150%;
 	--iris-outer: 150%;
 
@@ -44,33 +45,65 @@
 		transparent var(--iris-outer)
 	);
 	transition:
-		--iris-inner 0.36s cubic-bezier(0.22, 1, 0.36, 1),
-		--iris-outer 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+		opacity var(--glass-out-dur) ease,
+		transform var(--glass-out-dur) ease,
+		display var(--glass-out-dur) allow-discrete,
+		overlay var(--glass-out-dur) allow-discrete,
+		--iris-inner 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+		--iris-outer 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+		background-color 0.25s ease;
+}
+
+.help-modal[open] {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	transition:
+		opacity var(--glass-in-dur) var(--glass-ease),
+		transform var(--glass-in-dur) var(--glass-ease),
+		display var(--glass-in-dur) allow-discrete,
+		overlay var(--glass-in-dur) allow-discrete,
+		--iris-inner 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+		--iris-outer 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+		background-color 0.25s ease;
 }
 
 .help-modal[data-peek] {
-	--iris-inner: 2.4rem;
-	--iris-outer: 6.4rem;
+	--iris-inner: var(--peek-r);
+	--iris-outer: calc(var(--peek-r) + 2.4rem);
+	--surface-bg: color-mix(in oklch, var(--glass-bg-elevated) 90%, black);
 }
 
 .help-modal::before {
 	z-index: 3;
 }
 
-.help-modal[open] {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr);
-}
-
 .help-modal::backdrop {
 	background-color: oklch(0.06 0.015 278 / 0.58);
 	backdrop-filter: blur(6px);
+	opacity: 0;
+	transition:
+		opacity var(--glass-out-dur) ease,
+		display var(--glass-out-dur) allow-discrete,
+		overlay var(--glass-out-dur) allow-discrete;
+}
+
+.help-modal[open]::backdrop {
 	opacity: 1;
-	transition: opacity 0.32s ease;
+	transition:
+		opacity var(--glass-in-dur) var(--glass-ease),
+		display var(--glass-in-dur) allow-discrete,
+		overlay var(--glass-in-dur) allow-discrete;
+}
+
+@starting-style {
+	.help-modal[open]::backdrop {
+		opacity: 0;
+	}
 }
 
 .help-modal[data-peek]::backdrop {
 	opacity: 0;
+	transition: opacity 0.28s ease;
 }
 
 .help-modal:focus {
@@ -142,6 +175,10 @@ body[data-theme="light"] .help-modal {
 	--surface-sheen-lo: oklch(0.25 0.03 278 / 0.04);
 
 	font-weight: 300;
+}
+
+body[data-theme="light"] .help-modal[data-peek] {
+	--surface-bg: color-mix(in oklch, var(--glass-bg-elevated) 94%, white);
 }
 
 body[data-theme="light"] .help-modal::backdrop {

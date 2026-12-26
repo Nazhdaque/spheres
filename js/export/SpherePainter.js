@@ -189,7 +189,6 @@ export default class SpherePainter {
 			ctx.fill();
 			ctx.restore();
 		}
-
 		/* --- Слой 3: Контровой свет на теневой кромке (Rim Light) --- */
 		const rimX = rect.left + (1 - lx) * d;
 		const rimY = rect.top + (ly * (1 - lightBack) + 1.06 * lightBack) * d;
@@ -290,18 +289,46 @@ export default class SpherePainter {
 		ctx.fill();
 		ctx.restore();
 
-		/* --- Текстовое значение внутри сферы --- */
-		const label = el.textContent?.trim();
-		if (label) {
-			const fontSize = parseFloat(cs.fontSize) || 14;
-			ctx.font = `300 ${fontSize}px Geologica, sans-serif`;
-			ctx.textAlign = "center";
-			ctx.textBaseline = "middle";
-			ctx.fillStyle = cs.color || "#f5f5fa";
-			ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
-			ctx.shadowBlur = Math.max(2, fontSize * 0.14);
-			ctx.shadowOffsetY = Math.max(1, fontSize * 0.06);
-			ctx.fillText(label, cx, cy + fontSize * 0.04);
+		/* --- Текстовое значение внутри сферы (с учётом scale() и .sphere__unit) --- */
+		const visualScale = el.offsetWidth ? d / el.offsetWidth : 1;
+		const fontSize = (parseFloat(cs.fontSize) || 14) * visualScale;
+		const fontWeight = cs.fontWeight || "600";
+		const unitEl = el.querySelector(".sphere__unit");
+
+		ctx.textAlign = "center";
+		ctx.textBaseline = "middle";
+		ctx.fillStyle = cs.color || "#f5f5fa";
+		ctx.shadowColor = "rgba(0, 0, 0, 0.48)";
+		ctx.shadowBlur = Math.max(1.5, fontSize * 0.045);
+		ctx.shadowOffsetX = (0.5 - lx) * fontSize * 0.08;
+		ctx.shadowOffsetY = Math.max(1, (ly - 0.5) * fontSize * 0.08);
+
+		if (unitEl) {
+			const unitText = unitEl.textContent?.trim() ?? "";
+			const mainText = (el.firstChild?.textContent ?? "").trim();
+			const unitSize = fontSize * 0.62;
+			const lineHeight = fontSize * 1.05;
+			const unitLineHeight = unitSize * 1.05;
+			const totalH = lineHeight + unitLineHeight;
+			const topY = cy - totalH / 2;
+
+			if (mainText) {
+				ctx.font = `${fontWeight} ${fontSize}px Geologica, sans-serif`;
+				ctx.fillText(mainText, cx, topY + lineHeight * 0.52);
+			}
+			if (unitText) {
+				ctx.save();
+				ctx.globalAlpha *= 0.9;
+				ctx.font = `400 ${unitSize}px Geologica, sans-serif`;
+				ctx.fillText(unitText, cx, topY + lineHeight + unitLineHeight * 0.5);
+				ctx.restore();
+			}
+		} else {
+			const label = el.textContent?.trim();
+			if (label) {
+				ctx.font = `${fontWeight} ${fontSize}px Geologica, sans-serif`;
+				ctx.fillText(label, cx, cy + fontSize * 0.04);
+			}
 		}
 
 		ctx.restore();
