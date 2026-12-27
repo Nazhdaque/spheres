@@ -4,7 +4,7 @@
  * @typedef {'area' | 'log' | 'linear'} ScaleMode
  * @typedef {'none' | 'asc' | 'desc'} SortMode
  * @typedef {'studio' | 'warm' | 'cool'} LightPreset
- * @typedef {'dark' | 'light' | 'neon'} ThemeMode
+ * @typedef {'graphite' | 'quartz' | 'amethyst'} ThemeMode
  *
  * @typedef {Object} SpheresSettings
  * @property {string} dataUrl
@@ -18,7 +18,6 @@
  * @property {boolean} layerOrder
  * @property {boolean} wide
  * @property {boolean | null} mobile
- * @property {boolean} compact
  * @property {boolean} tooltips
  * @property {number} overlapRatio
  * @property {number | null} legendWidth
@@ -43,7 +42,7 @@ export const SORT_MODES = Object.freeze(["none", "asc", "desc"]);
 
 export const LIGHT_PRESETS = Object.freeze(["studio", "warm", "cool"]);
 
-export const THEME_MODES = Object.freeze(["dark", "light", "neon"]);
+export const THEME_MODES = Object.freeze(["graphite", "quartz", "amethyst"]);
 
 export const UI_SELECTORS = Object.freeze({
 	spheres: ".spheres",
@@ -98,25 +97,26 @@ export const PALETTE_TOASTS = Object.freeze({
 });
 
 export const THEME_TOASTS = Object.freeze({
-	dark: {
+	graphite: {
 		label: "",
-		value: "Тёмная студия",
+		value: "Графит",
 		color: "oklch(0.76 0.065 82)",
 	},
-	light: {
+	quartz: {
 		label: "",
-		value: "Светлая студия",
+		value: "Кварц",
 		color: "oklch(0.36 0.038 278)",
 	},
-	neon: {
+	amethyst: {
 		label: "",
-		value: "Неон",
+		value: "Аметист",
 		color: "oklch(0.74 0.15 295)",
 	},
 });
 
 export const SETTING_RANGES = Object.freeze({
 	overlapRatio: Object.freeze({ min: -1.5, max: 0.85, step: 0.05 }),
+	perspectiveAngle: Object.freeze({ min: -32, max: 32, step: 4 }),
 	legendCols: Object.freeze({ min: 1, max: 9, step: 1 }),
 	legendWidth: Object.freeze({ min: 18, max: 85, step: 5 }),
 	legendZoom: Object.freeze({ min: 0.6, max: 1.6, step: 0.1 }),
@@ -144,7 +144,7 @@ export const isTypingTarget = target => {
 export const settings = Object.freeze({
 	dataUrl: "data.tsv",
 	title: "",
-	theme: "neon",
+	theme: "amethyst",
 	scale: "area",
 	sort: "none",
 	light: "studio",
@@ -156,6 +156,7 @@ export const settings = Object.freeze({
 	compact: true,
 	tooltips: true,
 	overlapRatio: 0.2,
+	perspectiveAngle: 0,
 	legendWidth: null,
 	legendCols: null,
 	legendPlace: "start end",

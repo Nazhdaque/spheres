@@ -79,6 +79,92 @@ export default class ScaleManager {
 		return effective;
 	}
 
+	applyPerspective(angleDeg = 0) {
+		if (!this.#container || !this.#spheres.length) return;
+
+		const count = this.#spheres.length;
+		if (!angleDeg || count <= 1) {
+			for (let i = 0; i < count; i++) {
+				const st = this.#spheres[i].style;
+				st.removeProperty("--persp-x");
+				st.removeProperty("--persp-y");
+				st.removeProperty("--persp-scale");
+				st.removeProperty("--depth-z");
+			}
+			return;
+		}
+
+		const { rootFontSize } = this.#readMetrics();
+		const diameters = this.#computeDiameters();
+		const overlapRatio =
+			parseFloat(
+				this.#container.style.getPropertyValue(ScaleManager.#PROPS.overlap),
+			) || 0;
+
+		const flatCenters = new Array(count);
+		let cursor = diameters[0] * 0.5;
+		flatCenters[0] = cursor;
+
+		for (let i = 1; i < count; i++) {
+			const touch = Math.sqrt(diameters[i - 1] * diameters[i]);
+			cursor += touch * (1 - overlapRatio);
+			flatCenters[i] = cursor;
+		}
+
+		const rowWidth = cursor + diameters[count - 1] * 0.5;
+		const midX = rowWidth * 0.5;
+		const halfSpan = Math.max(1, midX);
+
+		const rad = (angleDeg * Math.PI) / 180;
+		const cosA = Math.cos(rad);
+		const sinA = Math.sin(rad);
+		const pitchFactor = 0.48;
+		const perspStrength = 0.38;
+
+		let minZ = Infinity;
+		let maxZ = -Infinity;
+		const zList = new Array(count);
+		for (let i = 0; i < count; i++) {
+			const z = (flatCenters[i] - midX) * sinA;
+			zList[i] = z;
+			if (z < minZ) minZ = z;
+			if (z > maxZ) maxZ = z;
+		}
+		const zSpan = Math.max(1, maxZ - minZ);
+
+		for (let i = 0; i < count; i++) {
+			const x0 = flatCenters[i] - midX;
+			const z = zList[i];
+			const zNorm = z / halfSpan;
+			const p = 1 / (1 + perspStrength * zNorm);
+
+			const targetX = x0 * cosA * p;
+			const dxPx = targetX - x0;
+			const dyPx = -z * pitchFactor * p;
+			const depthZ = 0.14 + ((z - minZ) / zSpan) * 0.72;
+
+			const st = this.#spheres[i].style;
+			st.setProperty("--persp-x", `${(dxPx / rootFontSize).toFixed(3)}rem`);
+			st.setProperty("--persp-y", `${(dyPx / rootFontSize).toFixed(3)}rem`);
+			st.setProperty("--persp-scale", p.toFixed(4));
+			st.setProperty("--depth-z", depthZ.toFixed(4));
+		}
+	}
+
+	#computeDiameters() {
+		const { minSize, maxSize } = this.#readMetrics();
+		const range = maxSize - minSize;
+		const mode = this.#container.dataset.scale || "area";
+		const calcProp =
+			ScaleManager.#MODE_PROPORTION[mode] ?? ScaleManager.#MODE_PROPORTION.area;
+		const hasSpread = this.#maxVal > this.#minVal;
+
+		return this.#values.map(val => {
+			const prop = hasSpread ? calcProp(val, this.#minVal, this.#maxVal) : 0;
+			return minSize + prop * range;
+		});
+	}
+
 	#syncNeighbors() {
 		const { prevValue } = ScaleManager.#PROPS;
 		const hasSpread = this.#maxVal > this.#minVal && this.#minVal > 0;
@@ -100,17 +186,8 @@ export default class ScaleManager {
 	}
 
 	#minOverlapToFit() {
-		const { availWidth, minSize, maxSize } = this.#readMetrics();
-		const range = maxSize - minSize;
-		const mode = this.#container.dataset.scale || "area";
-		const calcProp =
-			ScaleManager.#MODE_PROPORTION[mode] ?? ScaleManager.#MODE_PROPORTION.area;
-		const hasSpread = this.#maxVal > this.#minVal;
-
-		const diameters = this.#values.map(val => {
-			const prop = hasSpread ? calcProp(val, this.#minVal, this.#maxVal) : 0;
-			return minSize + prop * range;
-		});
+		const { availWidth } = this.#readMetrics();
+		const diameters = this.#computeDiameters();
 
 		let touchWidth = (diameters[0] + diameters[diameters.length - 1]) / 2;
 		let touchSum = 0;
@@ -146,7 +223,7 @@ export default class ScaleManager {
 			(parseFloat(bodyStyle.paddingRight) || 0);
 		const availWidth = Math.max(0, document.documentElement.clientWidth - padX);
 
-		this.#metricsCache = { availWidth, minSize, maxSize };
+		this.#metricsCache = { availWidth, minSize, maxSize, rootFontSize };
 		return this.#metricsCache;
 	}
 

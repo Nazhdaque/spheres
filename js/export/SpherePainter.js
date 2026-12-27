@@ -19,24 +19,29 @@ export default class SpherePainter {
 			.map((el, i) => {
 				const rect = el.getBoundingClientRect();
 				if (!rect.width) return null;
-				const isPinned = el.classList.contains("is-pinned");
-				const baseDepth =
+
+				const customZ = parseFloat(el.style.getPropertyValue("--depth-z"));
+				const defaultFrontness =
 					total > 1 ? (layerInverted ? total - 1 - i : i) / (total - 1) : 0.5;
-				const zRank = isPinned ? 1000 + baseDepth : baseDepth * 100;
-				return { el, rect, zRank };
+				const groundZ = Number.isFinite(customZ)
+					? Math.min(1, Math.max(0, customZ))
+					: 1 - defaultFrontness;
+				const zRank = (1 - groundZ) * 100;
+
+				return { el, rect, zRank, groundZ };
 			})
 			.filter(Boolean)
 			.sort((a, b) => a.zRank - b.zRank);
 
-		for (const { el, rect } of items) {
-			this.drawOne(ctx, el, rect, isLightTheme);
+		for (const { el, rect, groundZ } of items) {
+			this.drawOne(ctx, el, rect, isLightTheme, groundZ);
 		}
 	}
 
 	/* ==========================================================================
 	   2. ОТРИСОВКА ОДНОЙ СФЕРЫ (ЧТЕНИЕ CSS-ТОКЕНОВ И 6 СЛОЁВ СВЕТОТЕНИ)
 	   ========================================================================== */
-	static drawOne(ctx, el, rect, isLightTheme) {
+	static drawOne(ctx, el, rect, isLightTheme, groundZ = 0.5) {
 		const cs = getComputedStyle(el);
 		const num = (prop, fallback) => {
 			const val = parseFloat(cs.getPropertyValue(prop));
@@ -63,12 +68,17 @@ export default class SpherePainter {
 
 		const lightHue = num("--light-hue", 260);
 		const lightChroma = num("--light-chroma", 0);
+		const lightSpread = num("--light-spread", 1);
+		const tintMix = num("--light-tint-mix", 0) / 100;
 		const overlayAlpha = num("--light-overlay-alpha", 0);
 		const specBoost = num("--light-specular-boost", 1);
-		const rimBaseAlpha = num("--rim-base-alpha", 0.34);
+		const rimBaseAlpha = num("--rim-base-alpha", 0.36);
 		const specSizeMult = num("--spec-size-mult", 1);
 		const shadeDepth = num("--shade-depth", isLightTheme ? 0.44 : 0.28);
-		const aoBaseOpacity = num("--ao-base-opacity", isLightTheme ? 0.42 : 0.58);
+		const aoBaseOpacity = num(
+			"--ao-base-opacity",
+			isLightTheme ? 0.42 : 0.52 + groundZ * 0.22,
+		);
 
 		const effectiveSpec = Math.min(1, specOpacity * specBoost);
 
@@ -85,17 +95,28 @@ export default class SpherePainter {
 		ctx.arc(cx, cy, r, 0, Math.PI * 2);
 		ctx.clip();
 
-		/* --- Слой 6: Базовый объём сферы, терминатор и рефлекс --- */
+		/* --- Слой 6: Базовый объём сферы, терминатор, температура света и рефлекс --- */
+		const deltaHue = ((lightHue - h + 540) % 360) - 180;
+		const tintedH = (h + deltaHue * tintMix + 360) % 360;
+		const tintedL = l + (0.86 - l) * tintMix;
+		const tintedC = c + (lightChroma * 0.85 - c) * tintMix;
+
 		const darkL = l * shadeDepth;
 		const darkC = c * 1.02;
 		const litMix = 0.22 + 0.78 * effectiveSpec;
-		const litL = darkL + (l - darkL) * litMix;
-		const litC = darkC + (c - darkC) * litMix;
+		const litL = darkL + (tintedL - darkL) * litMix;
+		const litC = darkC + (tintedC - darkC) * litMix;
+		const litH = h + (((tintedH - h + 540) % 360) - 180) * litMix;
 
 		const specMix = 0.56 * effectiveSpec;
-		const highL = Math.min(0.99, litL + (0.98 - litL) * specMix);
-		const highC = litC + (lightChroma * 0.25 - litC) * specMix;
-		const reflexL = l * (shadeDepth + 0.05 * specOpacity);
+		const highL = Math.min(0.99, litL + (0.97 - litL) * specMix);
+		const highC = litC + (lightChroma * 0.55 - litC) * specMix;
+		const wallBoost = Math.min(0.06, Math.abs(lx - 0.5) * 0.14);
+		const reflexL = l * (shadeDepth + 0.05 * specOpacity + wallBoost);
+
+		const g1 = Math.min(0.92, (0.14 + lz * 0.05) * lightSpread);
+		const g2 = Math.min(0.95, (0.5 + lz * 0.06) * lightSpread);
+		const g3 = Math.min(0.98, (0.84 + lz * 0.04) * lightSpread);
 
 		const baseGrad = ctx.createRadialGradient(
 			lightX,
@@ -107,18 +128,18 @@ export default class SpherePainter {
 		);
 		baseGrad.addColorStop(
 			0,
-			`oklch(${highL.toFixed(4)} ${highC.toFixed(4)} ${h})`,
+			`oklch(${highL.toFixed(4)} ${highC.toFixed(4)} ${litH.toFixed(2)})`,
 		);
 		baseGrad.addColorStop(
-			0.14 + lz * 0.05,
-			`oklch(${litL.toFixed(4)} ${litC.toFixed(4)} ${h})`,
+			g1,
+			`oklch(${litL.toFixed(4)} ${litC.toFixed(4)} ${litH.toFixed(2)})`,
 		);
 		baseGrad.addColorStop(
-			0.5 + lz * 0.06,
+			g2,
 			`oklch(${darkL.toFixed(4)} ${darkC.toFixed(4)} ${h})`,
 		);
 		baseGrad.addColorStop(
-			0.84 + lz * 0.04,
+			g3,
 			`oklch(${(darkL * 0.82).toFixed(4)} ${darkC.toFixed(4)} ${h})`,
 		);
 		baseGrad.addColorStop(
@@ -157,14 +178,14 @@ export default class SpherePainter {
 			const edgeX = Math.min(0.85, Math.abs(lx - 0.5) * 1.65);
 			const edgeY = Math.min(0.85, Math.abs(ly - 0.5) * 1.65);
 
-			const baseSpecR = (0.34 + lz * 0.16) * specSizeMult * d;
+			const baseSpecR = (0.26 + lz * 0.28) * specSizeMult * d;
 			const specRx = Math.max(1, baseSpecR * (1 - edgeX * 0.55 + edgeY * 0.22));
 			const specRy = Math.max(1, baseSpecR * (1 - edgeY * 0.6 + edgeX * 0.2));
 
 			const a0 = (0.44 + lz * 0.1) * effectiveSpec;
 			const a1 = (0.15 + lz * 0.06) * effectiveSpec;
 			const a2 = (0.04 + lz * 0.02) * effectiveSpec;
-			const tintC = (lightChroma * 0.28).toFixed(3);
+			const tintC = (lightChroma * 0.65).toFixed(3);
 
 			ctx.save();
 			ctx.translate(lightX, lightY);
@@ -172,23 +193,24 @@ export default class SpherePainter {
 			const specGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, specRx);
 			specGrad.addColorStop(
 				0,
-				`oklch(0.98 ${tintC} ${lightHue} / ${a0.toFixed(3)})`,
+				`oklch(0.97 ${tintC} ${lightHue} / ${a0.toFixed(3)})`,
 			);
 			specGrad.addColorStop(
 				0.26,
-				`oklch(0.97 ${tintC} ${lightHue} / ${a1.toFixed(3)})`,
+				`oklch(0.96 ${tintC} ${lightHue} / ${a1.toFixed(3)})`,
 			);
 			specGrad.addColorStop(
 				0.56,
-				`oklch(0.96 ${tintC} ${lightHue} / ${a2.toFixed(3)})`,
+				`oklch(0.95 ${tintC} ${lightHue} / ${a2.toFixed(3)})`,
 			);
-			specGrad.addColorStop(1, `oklch(0.96 ${tintC} ${lightHue} / 0)`);
+			specGrad.addColorStop(1, `oklch(0.95 ${tintC} ${lightHue} / 0)`);
 			ctx.fillStyle = specGrad;
 			ctx.beginPath();
 			ctx.arc(0, 0, specRx, 0, Math.PI * 2);
 			ctx.fill();
 			ctx.restore();
 		}
+
 		/* --- Слой 3: Контровой свет на теневой кромке (Rim Light) --- */
 		const rimX = rect.left + (1 - lx) * d;
 		const rimY = rect.top + (ly * (1 - lightBack) + 1.06 * lightBack) * d;

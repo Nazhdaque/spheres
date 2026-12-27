@@ -128,17 +128,21 @@ export default class HelpModal {
 		);
 		const peekRadius = Math.max(32, Math.min(56, Math.round(halfSpan + 16)));
 		const dialogRect = this.#dialog.getBoundingClientRect();
+		const localX = Math.round(cx - dialogRect.left);
+		const localY = Math.round(cy - dialogRect.top);
+		const maxRadius = Math.ceil(
+			Math.hypot(
+				Math.max(localX, dialogRect.width - localX),
+				Math.max(localY, dialogRect.height - localY),
+			) + 48,
+		);
 
 		this.#peekCenter = { x: cx, y: cy };
-		this.#dialog.style.setProperty(
-			"--peek-x",
-			`${Math.round(cx - dialogRect.left)}px`,
-		);
-		this.#dialog.style.setProperty(
-			"--peek-y",
-			`${Math.round(cy - dialogRect.top)}px`,
-		);
+		this.#dialog.style.setProperty("--peek-x", `${localX}px`);
+		this.#dialog.style.setProperty("--peek-y", `${localY}px`);
 		this.#dialog.style.setProperty("--peek-r", `${peekRadius}px`);
+		this.#dialog.style.setProperty("--peek-r-out", `${peekRadius + 38}px`);
+		this.#dialog.style.setProperty("--peek-max", `${maxRadius}px`);
 		this.#dialog.setAttribute("data-peek", "");
 	}
 
@@ -148,6 +152,7 @@ export default class HelpModal {
 		this.#peekCenter = null;
 		this.#dialog?.removeAttribute("data-peek");
 		this.#dialog?.style.removeProperty("--peek-r");
+		this.#dialog?.style.removeProperty("--peek-r-out");
 	}
 
 	/* ==========================================================================

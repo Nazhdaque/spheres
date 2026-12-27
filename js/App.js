@@ -169,7 +169,7 @@ class App {
 
 	#playInitialIntro() {
 		const firstVisit = Boolean(this.#helpModal?.isFirstVisit());
-		const isDarkScene = this.#state?.theme !== "light";
+		const isDarkScene = this.#state?.theme !== "quartz";
 		const openHelpAfter = firstVisit ? () => this.#helpModal?.open() : null;
 
 		if (!isDarkScene || !this.#view.intro) {
@@ -223,8 +223,8 @@ class App {
 				reverse: prev.reverse,
 				layerOrder: prev.layerOrder,
 				wide: prev.wide,
-				compact: prev.compact,
 				overlapRatio: prev.overlapRatio,
+				perspectiveAngle: prev.perspectiveAngle,
 				legendPlace: prev.legendPlace,
 				legendZoom: prev.legendZoom,
 			}),
@@ -289,14 +289,19 @@ class App {
 				helpModal: this.#helpModal,
 				media: this.#media,
 				onReverse: () => this.#reorderSpheres(),
+				onLayerChange: () => this.#applyPerspective(),
 				onSort: () => this.#cycleSort(),
-				onLightChange: light => this.#showLightToast(light),
+				onLightChange: light => {
+					this.#view.lumen?.refresh();
+					this.#showLightToast(light);
+				},
 				onPaletteChange: palette => {
 					this.#applyPalette(palette);
 					this.#showPaletteToast(palette);
 				},
 				onThemeChange: theme => this.#applyTheme(theme, { toast: true }),
 				onOverlapChange: desired => this.#applyOverlap(desired),
+				onPerspectiveChange: angle => this.#applyPerspective(angle),
 				onToggleWide: () => this.#applyOverlap(),
 				onToggleMobile: () => {
 					this.#mobilePinned = true;
@@ -371,6 +376,7 @@ class App {
 		}
 		this.#view.scale.invalidateMetrics();
 		this.#applyOverlap();
+		this.#applyPerspective();
 
 		if (resetScroll) {
 			this.#resetSpheresScroll();
@@ -420,6 +426,14 @@ class App {
 		return this.#view.scale.applyOverlap(desired, { wide: isWide });
 	}
 
+	#applyPerspective(angle = this.#state?.perspectiveAngle ?? 0) {
+		if (!this.#view.scale || !this.#state) return;
+
+		const resolved = this.#state.mobile ? 0 : angle;
+		this.#view.scale.applyPerspective(resolved);
+		this.#view.lumen?.refresh();
+	}
+
 	#resetSpheresScroll() {
 		const container = this.#dom.spheres;
 		if (!container) return;
@@ -453,10 +467,19 @@ class App {
 		);
 	}
 
-	#applyTheme(theme = "dark", { toast = false } = {}) {
-		const resolved = THEME_MODES.includes(theme) ? theme : "dark";
+	#applyTheme(theme = "graphite", { toast = false } = {}) {
+		const prevTheme = document.body.dataset.theme;
+		const resolved = THEME_MODES.includes(theme) ? theme : "graphite";
+		const isDarkMorph =
+			Boolean(prevTheme) &&
+			prevTheme !== resolved &&
+			prevTheme !== "quartz" &&
+			resolved !== "quartz";
+
+		document.body.classList.toggle("is-theme-morphing", isDarkMorph);
 		document.body.dataset.theme = resolved;
-		this.#media?.setTheme(resolved === "light" ? "light" : "dark");
+		this.#media?.setTheme(resolved === "quartz" ? "quartz" : "graphite");
+		this.#view.lumen?.refresh();
 
 		if (toast) {
 			const info = THEME_TOASTS[resolved];
@@ -527,6 +550,7 @@ class App {
 			false,
 		);
 		this.#view.scale?.syncOrder(this.#dom.legendList.children);
+		this.#applyPerspective();
 		this.#view.spheresNav?.syncItems();
 		this.#view.legendNav?.syncItems();
 	}
@@ -575,8 +599,8 @@ class App {
 			for (const [el, dx] of deltas) {
 				const isRaised = el.classList.contains(UI_CLASSES.pinned);
 				el.style.transform = isRaised
-					? `translate3d(${dx}px, var(--jump-height), 0) scale(var(--scale-factor), var(--scale-factor))`
-					: `translate3d(${dx}px, 0, 0) scale(1, 1)`;
+					? `translate3d(calc(var(--persp-x, 0px) + ${dx}px), calc(var(--persp-y, 0px) + var(--jump-height)), 0) scale(var(--scale-factor), var(--scale-factor))`
+					: `translate3d(calc(var(--persp-x, 0px) + ${dx}px), var(--persp-y, 0px), 0) scale(var(--persp-scale, 1), var(--persp-scale, 1))`;
 			}
 
 			nextPaint(() => {
@@ -617,8 +641,16 @@ class App {
 	#resetSpheres() {
 		if (!this.#state || !this.#dom.spheres) return;
 
-		const { scale, sort, light, palette, reverse, layerOrder, overlapRatio } =
-			this.#baseSettings;
+		const {
+			scale,
+			sort,
+			light,
+			palette,
+			reverse,
+			layerOrder,
+			overlapRatio,
+			perspectiveAngle,
+		} = this.#baseSettings;
 
 		Object.assign(this.#state, {
 			scale,
@@ -628,6 +660,7 @@ class App {
 			reverse,
 			layerOrder,
 			overlapRatio,
+			perspectiveAngle,
 		});
 
 		this.#dom.spheres.dataset.scale = scale;
@@ -640,6 +673,7 @@ class App {
 		this.#applyPalette(palette, { useCustomColors: true });
 		this.#reorderSpheres();
 		this.#state.overlapRatio = this.#applyOverlap(overlapRatio) ?? overlapRatio;
+		this.#applyPerspective(perspectiveAngle);
 	}
 
 	#resetLegend() {
@@ -684,7 +718,7 @@ class App {
 		this.#resetLegend();
 		this.#clearAllPins();
 
-		if (this.#state?.theme !== "light") {
+		if (this.#state?.theme !== "quartz") {
 			nextPaint(() => {
 				this.#view.intro?.play();
 			});
@@ -706,7 +740,7 @@ class App {
 			spheresEl: this.#dom.spheres,
 			legendEl: this.#dom.legend,
 			title: this.#state?.title ?? "",
-			theme: this.#state?.theme ?? "neon",
+			theme: this.#state?.theme ?? "amethyst",
 			onDone: () => {
 				const accent =
 					getComputedStyle(document.body)

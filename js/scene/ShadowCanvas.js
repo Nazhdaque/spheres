@@ -15,6 +15,7 @@ export default class ShadowCanvas {
 	#height = 0;
 	#colorCache = new WeakMap();
 	#specularCache = new WeakMap();
+	#occludeCache = new WeakMap();
 	#lastFrame = null;
 	#resizeObserver;
 
@@ -49,6 +50,7 @@ export default class ShadowCanvas {
 		this.#floorCtx = null;
 		this.#sphereCanvas = null;
 		this.#sphereCtx = null;
+		this.#occludeCache = new WeakMap();
 		this.#lastFrame = null;
 		this.#container = null;
 	}
@@ -87,82 +89,96 @@ export default class ShadowCanvas {
 		this.#floorCtx.clearRect(0, 0, this.#width, this.#height);
 		this.#sphereCtx.clearRect(0, 0, this.#width, this.#height);
 
-		const measured = snapshot?.items ?? [];
-		const total = snapshot?.total ?? measured.length;
-		const baselineY = snapshot?.baselineY ?? 0;
-		if (!measured.length) return;
+		const measured = snapshot?.items;
+		const count = measured?.length ?? 0;
+		if (!count) return;
 
 		const power = globalLight?.power ?? 1;
-		const isLightTheme = document.body.dataset.theme === "light";
-		const layerInverted =
-			this.#container.style.getPropertyValue("--layer-order") === "1";
+		const isLightTheme = document.body.dataset.theme === "quartz";
 
 		/* --- 2.1. Построение 3D-дескрипторов сфер из готового снимка геометрии --- */
-		const items = measured.map(
-			({ el, i, widthPx, rect, isHovered, isPinned, light: localLight }) => {
-				const light = localLight ?? globalLight;
+		const items = new Array(count);
+		for (let i = 0; i < count; i++) {
+			const m = measured[i];
+			const {
+				el,
+				widthPx,
+				rect,
+				groundX,
+				groundY,
+				groundZ,
+				liftPx,
+				isHovered,
+				isPinned,
+				light: localLight,
+			} = m;
+			const light = localLight ?? globalLight;
 
-				const rayX = (0.5 - light.x) * 2.8;
-				const rayY = (light.y - 0.5) * 1.8;
-				const floorLightY = light.floorY ?? light.y;
+			const rayX = (0.5 - light.x) * 2.8;
+			const rayY = (light.y - 0.5) * 1.8;
+			const floorLightY = light.floorY ?? light.y;
 
-				const baseDepth =
-					total > 1 ? (layerInverted ? total - 1 - i : i) / (total - 1) : 0.5;
-				const planeOffset = (baseDepth - 0.5) * 2.5;
-				const zRank = isPinned && isHovered ? 1000 : baseDepth * 100;
+			const frontness = 1 - groundZ;
+			const planeOffset = (frontness - 0.5) * 2.5;
+			const zRank = frontness * 100;
 
-				const baseRadius = widthPx / 2;
-				const currentRadius = rect.width / 2;
-				const baseCenterX = rect.left + rect.width / 2;
-				const currentCenterY = rect.top + rect.height / 2;
+			const baseRadius = widthPx * 0.5;
+			const currentRadius = rect.width * 0.5;
+			const baseCenterX = groundX ?? rect.left + currentRadius;
+			const currentCenterY = rect.top + rect.height * 0.5;
 
-				const isFocusTarget = Boolean(
-					isHovered || el.classList.contains("legend-active"),
-				);
-				const isRaised = Boolean(
-					localLight &&
-					(isFocusTarget ||
-						isPinned ||
-						(baselineY > 0 && rect.bottom < baselineY - 2)),
-				);
-				const floorY = (isRaised ? baselineY : rect.bottom) + planeOffset;
-				const liftPx = Math.max(0, floorY - rect.bottom);
-				const liftFactor = Math.min(1, liftPx / 42);
-				const radius =
-					baseRadius + (currentRadius - baseRadius) * (1 - liftFactor * 0.35);
+			const isFocusTarget = Boolean(
+				isHovered || el.classList.contains("legend-active"),
+			);
+			const isRaised = Boolean(
+				localLight && (isFocusTarget || isPinned || liftPx > 1.5),
+			);
+			const floorY = (groundY ?? rect.bottom) + planeOffset;
+			const liftFactor = Math.min(1, (liftPx ?? 0) / 42);
+			const radius =
+				baseRadius + (currentRadius - baseRadius) * (1 - liftFactor * 0.35);
 
-				return {
-					el,
-					zRank,
-					baseCenterX,
-					currentCenterY,
-					floorY,
-					radius,
-					currentRadius,
-					isFocusTarget,
-					isRaised,
-					liftFactor,
-					specular: 1,
-					lightX: light.x,
-					lightY: light.y,
-					floorLightY,
-					rayX,
-					rayY,
-					parsedColor: this.#getParsedColor(el),
-				};
-			},
-		);
+			items[i] = {
+				el,
+				zRank,
+				groundZ,
+				baseCenterX,
+				currentCenterY,
+				floorY,
+				radius,
+				currentRadius,
+				isFocusTarget,
+				isRaised,
+				liftFactor,
+				specular: 1,
+				lightX: light.x,
+				lightY: light.y,
+				floorLightY,
+				rayX,
+				rayY,
+				parsedColor: this.#getParsedColor(el),
+			};
+		}
 
 		this.#updateOccludingSpheres(items);
 
 		/* --- 2.2. Проход 1: Затмение бликов на затенённых сферах --- */
 		this.#updateSpecularOcclusion(items, power);
 
-		/* --- 2.3. Проход 2: Перспективные студийные тени на полу --- */
+		/* --- 2.3. Проход 2: Отражения на столе и перспективные студийные тени --- */
+		const lightPreset = this.#container.dataset.light || "studio";
 		this.#floorCtx.save();
 		this.#floorCtx.globalAlpha = power;
-		for (const item of items) {
-			this.#drawFloorShadow(this.#floorCtx, item, isLightTheme);
+		for (let i = 0; i < count; i++) {
+			this.#drawFloorReflection(
+				this.#floorCtx,
+				items[i],
+				isLightTheme,
+				lightPreset,
+			);
+		}
+		for (let i = 0; i < count; i++) {
+			this.#drawFloorShadow(this.#floorCtx, items[i], isLightTheme);
 		}
 		this.#floorCtx.restore();
 
@@ -174,28 +190,38 @@ export default class ShadowCanvas {
 	}
 
 	#updateOccludingSpheres(items) {
-		const raisedItems = items.filter(item => item.isRaised);
+		const raisedItems = [];
+		for (let i = 0; i < items.length; i++) {
+			if (items[i].isRaised) raisedItems.push(items[i]);
+		}
 
-		for (const item of items) {
+		for (let i = 0; i < items.length; i++) {
+			const item = items[i];
 			let shouldFade = false;
 
 			if (!item.isFocusTarget && raisedItems.length > 0) {
-				for (const raised of raisedItems) {
+				for (let j = 0; j < raisedItems.length; j++) {
+					const raised = raisedItems[j];
 					if (raised === item || item.zRank <= raised.zRank) continue;
 
-					const dist = Math.hypot(
-						item.baseCenterX - raised.baseCenterX,
-						item.currentCenterY - raised.currentCenterY,
-					);
-					const threshold = item.isRaised ? 0.85 : 0.92;
-					if (dist < (raised.currentRadius + item.currentRadius) * threshold) {
+					const maxDist =
+						(raised.currentRadius + item.currentRadius) *
+						(item.isRaised ? 0.85 : 0.92);
+					const dx = item.baseCenterX - raised.baseCenterX;
+					if (Math.abs(dx) >= maxDist) continue;
+
+					const dy = item.currentCenterY - raised.currentCenterY;
+					if (dx * dx + dy * dy < maxDist * maxDist) {
 						shouldFade = true;
 						break;
 					}
 				}
 			}
 
-			item.el.classList.toggle("is-occluding", shouldFade);
+			if (this.#occludeCache.get(item.el) !== shouldFade) {
+				this.#occludeCache.set(item.el, shouldFade);
+				item.el.classList.toggle("is-occluding", shouldFade);
+			}
 		}
 	}
 
@@ -273,6 +299,8 @@ export default class ShadowCanvas {
 	   ========================================================================== */
 	#drawNeighborOcclusion(ctx, items, isLightTheme) {
 		const sorted = [...items].sort((a, b) => a.zRank - b.zRank);
+		const baseShadowL = isLightTheme ? 0.16 : 0.06;
+		const chromaMult = isLightTheme ? 0.28 : 0.42;
 
 		for (let i = 0; i < sorted.length; i++) {
 			const receiver = sorted[i];
@@ -292,40 +320,38 @@ export default class ShadowCanvas {
 				);
 
 				const liftShift = 1 + caster.liftFactor * 0.25;
-				const shadowOffsetX =
+				const shadowX =
+					caster.baseCenterX +
 					caster.rayX * caster.currentRadius * 0.32 * zGap * liftShift;
-				const shadowOffsetY =
+				const shadowY =
+					caster.currentCenterY +
 					caster.rayY * caster.currentRadius * 0.26 * zGap * liftShift;
-
-				const shadowX = caster.baseCenterX + shadowOffsetX;
-				const shadowY = caster.currentCenterY + shadowOffsetY;
 				const shadowR =
 					caster.currentRadius * (1.04 + caster.liftFactor * 0.08);
 
-				const dist = Math.hypot(
-					shadowX - receiver.baseCenterX,
-					shadowY - receiver.currentCenterY,
-				);
-
-				if (dist < receiver.currentRadius + shadowR * 1.18) {
+				const maxShadowDist = receiver.currentRadius + shadowR * 1.18;
+				const sdx = shadowX - receiver.baseCenterX;
+				const sdy = shadowY - receiver.currentCenterY;
+				if (sdx * sdx + sdy * sdy < maxShadowDist * maxShadowDist) {
 					const casterStrength =
 						(0.35 + 0.65 * (caster.specular ?? 1)) *
 						(1 - caster.liftFactor * 0.45);
 					occluders.push({ shadowX, shadowY, shadowR, casterStrength });
 				}
 
-				const centerDist = Math.hypot(
-					caster.baseCenterX - receiver.baseCenterX,
-					caster.currentCenterY - receiver.currentCenterY,
-				);
-				const bounceReach =
-					receiver.currentRadius + caster.currentRadius * 1.32;
-				if (centerDist < bounceReach && caster.parsedColor.chroma !== null) {
-					const proximity =
-						(1 - centerDist / bounceReach) *
-						(0.25 + 0.75 * (caster.specular ?? 1));
-					if (proximity > 0.03) {
-						bouncers.push({ caster, proximity });
+				if (caster.parsedColor.chroma !== null) {
+					const bounceReach =
+						receiver.currentRadius + caster.currentRadius * 1.32;
+					const bdx = caster.baseCenterX - receiver.baseCenterX;
+					const bdy = caster.currentCenterY - receiver.currentCenterY;
+					const distSq = bdx * bdx + bdy * bdy;
+					if (distSq < bounceReach * bounceReach) {
+						const proximity =
+							(1 - Math.sqrt(distSq) / bounceReach) *
+							(0.25 + 0.75 * (caster.specular ?? 1));
+						if (proximity > 0.03) {
+							bouncers.push({ caster, proximity });
+						}
 					}
 				}
 			}
@@ -343,10 +369,8 @@ export default class ShadowCanvas {
 			);
 			ctx.clip();
 
-			const baseShadowL = isLightTheme ? 0.16 : 0.06;
-			const chromaMult = isLightTheme ? 0.28 : 0.42;
-
-			for (const { shadowX, shadowY, shadowR, casterStrength } of occluders) {
+			for (let k = 0; k < occluders.length; k++) {
+				const { shadowX, shadowY, shadowR, casterStrength } = occluders[k];
 				const outerR = shadowR * 1.18;
 				const grad = ctx.createRadialGradient(
 					shadowX,
@@ -385,7 +409,8 @@ export default class ShadowCanvas {
 
 			if (bouncers.length) {
 				ctx.globalCompositeOperation = "screen";
-				for (const { caster, proximity } of bouncers) {
+				for (let k = 0; k < bouncers.length; k++) {
+					const { caster, proximity } = bouncers[k];
 					const bounceR = caster.currentRadius * 1.24;
 					const bounceAlpha = Math.min(
 						isLightTheme ? 0.16 : 0.24,
@@ -451,24 +476,126 @@ export default class ShadowCanvas {
 	}
 
 	/* ==========================================================================
-	   5. ПЕРСПЕКТИВНЫЕ СТУДИЙНЫЕ ТЕНИ НА ПОЛУ (ПРОЕКЦИЯ НА ПЛОСКОСТЬ СТОЛА)
+	   5. ОТРАЖЕНИЯ НА СТОЛЕ И ПЕРСПЕКТИВНЫЕ СТУДИЙНЫЕ ТЕНИ НА ПОЛУ
 	   ========================================================================== */
-	#drawFloorShadow(ctx, item, isLightTheme) {
+	#drawFloorReflection(ctx, item, isLightTheme, lightPreset = "studio") {
 		const {
 			baseCenterX,
 			floorY,
 			radius,
+			groundZ = 0.5,
 			liftFactor,
+			specular = 1,
 			lightX,
 			floorLightY,
 			parsedColor,
 		} = item;
 
-		const coreL = isLightTheme ? 0.22 : 0.02;
-		const midL = isLightTheme ? 0.28 : 0.04;
-		const edgeL = isLightTheme ? 0.34 : 0.07;
+		if (parsedColor.chroma === null) return;
+
+		const sizeScale = Math.min(1, Math.pow(radius / 46, 0.65));
+		const liftDrop = liftFactor * Math.min(28, radius * 0.45);
+		const perspSquash = 1 - groundZ * 0.22;
+
+		/* --- Смещение отражения в сторону освещённой полусферы (противофаза тени) --- */
+		const lightSideX = (lightX - 0.5) * 2.0;
+		const frontLightFactor = Math.max(
+			0.06,
+			Math.min(1.25, (0.98 - floorLightY) * 2.1),
+		);
+
+		const rx = radius * (0.78 + liftFactor * 0.26);
+		const ry =
+			radius *
+			(0.26 + frontLightFactor * 0.2 + liftFactor * 0.12) *
+			perspSquash;
+
+		const cx = baseCenterX + lightSideX * radius * 0.36;
+		const cy = floorY + ry * (0.22 + frontLightFactor * 0.32) + liftDrop;
+
+		const lightBoost = 0.3 + 0.7 * (specular ?? 1);
+		const baseAlpha = isLightTheme ? 0.14 : 0.32;
+		const alpha =
+			baseAlpha *
+			(0.45 + 0.55 * sizeScale) *
+			(1 - liftFactor * 0.55) *
+			(1 - groundZ * 0.16) *
+			lightBoost *
+			Math.min(1.15, frontLightFactor);
+
+		if (alpha <= 0.006) return;
+
+		ctx.save();
+		ctx.globalCompositeOperation = isLightTheme ? "multiply" : "screen";
+		ctx.translate(cx, cy);
+		ctx.scale(1, ry / Math.max(1, rx));
+
+		/* --- Градиент со смещённым ядром в сторону блика и температурой света --- */
+		const focalX = lightSideX * rx * 0.24;
+		const grad = ctx.createRadialGradient(
+			focalX,
+			-rx * 0.22,
+			rx * 0.04,
+			0,
+			0,
+			rx,
+		);
+
+		const baseHue = parseFloat(parsedColor.hue) || 278;
+		const targetHue =
+			lightPreset === "warm" ? 72 : lightPreset === "cool" ? 222 : baseHue;
+		const deltaHue = ((targetHue - baseHue + 540) % 360) - 180;
+		const tintHue = (baseHue + deltaHue * 0.34 + 360) % 360;
+		const tintedColor = {
+			chroma: parsedColor.chroma,
+			hue: tintHue.toFixed(1),
+		};
+
+		const coreL =
+			(isLightTheme ? 0.62 : 0.7) + (lightPreset === "warm" ? 0.03 : 0);
+		const midL = isLightTheme ? 0.72 : 0.56;
+		const chromaMult = isLightTheme ? 0.72 : 0.95;
+
+		grad.addColorStop(
+			0,
+			this.#formatOklch(tintedColor, coreL, alpha, chromaMult),
+		);
+		grad.addColorStop(
+			0.42,
+			this.#formatOklch(tintedColor, midL, alpha * 0.45, chromaMult),
+		);
+		grad.addColorStop(
+			0.8,
+			this.#formatOklch(tintedColor, midL, alpha * 0.1, chromaMult),
+		);
+		grad.addColorStop(1, this.#formatOklch(tintedColor, midL, 0, chromaMult));
+
+		ctx.fillStyle = grad;
+		ctx.beginPath();
+		ctx.arc(0, 0, rx, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.restore();
+	}
+
+	#drawFloorShadow(ctx, item, isLightTheme) {
+		const {
+			baseCenterX,
+			floorY,
+			radius,
+			groundZ = 0.5,
+			liftFactor,
+			lightX,
+			lightZ = 0.65,
+			floorLightY,
+			parsedColor,
+		} = item;
+
+		const coreL = isLightTheme ? 0.2 : 0.015;
+		const midL = isLightTheme ? 0.27 : 0.038;
+		const edgeL = isLightTheme ? 0.34 : 0.068;
 		const chromaScale = isLightTheme ? 0.18 : 0.32;
 		const themeAlphaScale = isLightTheme ? 0.62 : 1;
+		const depthScale = 1.18 - groundZ * 0.44;
 
 		/* --- 5.1. Вектор перспективной проекции на плоскости стола --- */
 		const sizeScale = Math.min(1, Math.pow(radius / 52, 0.72));
@@ -481,40 +608,52 @@ export default class ShadowCanvas {
 
 		const lowSunStretch = 1 + Math.pow(1 - elevation, 1.35) * 1.35;
 		const backStretch = 1 + Math.abs(depthDelta) * 1.65;
-		const lengthMult = lowSunStretch * backStretch * (0.52 + 0.48 * sizeScale);
+		const lengthMult =
+			lowSunStretch * backStretch * (0.52 + 0.48 * sizeScale) * depthScale;
 
 		const tipOffsetX = rayX * radius * 1.5 * lengthMult;
 		const depthMult = depthDelta >= 0 ? 1.65 : 1.35;
 		const tipOffsetY =
-			depthDelta * radius * depthMult * (0.65 + 0.35 * sizeScale);
+			depthDelta * radius * depthMult * (0.65 + 0.35 * sizeScale) * depthScale;
 
-		const spreadMult = 1 + liftFactor * 0.65;
+		const softboxSpread = 1.18 - lightZ * 0.28;
+		const spreadMult = (1 + liftFactor * 0.65) * softboxSpread;
 
-		/* --- 5.2. Единый перспективный конус полутени вдоль луча --- */
-		const steps = 6;
-		const basePlumeAlpha = isLightTheme ? 0.44 : 0.7;
+		/* --- 5.2. Единый 8-шаговый конус Umbra -> Penumbra вдоль луча --- */
+		const steps = 8;
+		const basePlumeAlpha = isLightTheme ? 0.46 : 0.72;
 		const plumeAlpha =
 			basePlumeAlpha *
-			(1 - liftFactor * 0.58) *
+			(1 - liftFactor * 0.56) *
 			(0.78 + 0.22 * elevation) *
+			(1 - groundZ * 0.14) *
 			themeAlphaScale;
 
+		const umbraWeight = Math.pow(Math.max(0, 1 - liftFactor), 2.2);
 		const perspectiveSquash =
 			depthDelta < 0 ? Math.max(0.68, 1 + depthDelta * 0.55) : 1;
 
 		ctx.save();
 		for (let s = steps; s >= 1; s--) {
-			const t = (s - 0.65) / steps;
-			const posT = Math.pow(Math.max(0, t), 1.15);
+			const t = (s - 0.7) / steps;
+			const posT = Math.pow(Math.max(0, t), 1.35);
 
 			const cx = baseCenterX + tipOffsetX * posT;
 			const cy = floorY - radius * 0.015 + tipOffsetY * posT;
 
-			const rx = radius * (0.72 + posT * 0.68 * lengthMult) * spreadMult;
+			const umbraTightness = s <= 2 ? 1 - umbraWeight * 0.18 : 1;
+			const rx =
+				radius *
+				(0.68 + posT * 0.72 * lengthMult) *
+				spreadMult *
+				umbraTightness;
 			const ry =
 				rx * (0.21 + Math.max(0, depthDelta) * 0.08) * perspectiveSquash;
-			const falloff = Math.pow(1 - posT, 1.25);
-			const stepAlpha = (plumeAlpha / steps) * 3.5 * (0.16 + 0.84 * falloff);
+
+			const falloff = Math.pow(1 - posT, 1.3);
+			const umbraBoost = s <= 2 ? 1 + umbraWeight * (s === 1 ? 0.55 : 0.25) : 1;
+			const stepAlpha =
+				(plumeAlpha / steps) * 3.4 * (0.14 + 0.86 * falloff) * umbraBoost;
 
 			if (stepAlpha <= 0.004) continue;
 
@@ -527,14 +666,14 @@ export default class ShadowCanvas {
 				0,
 				this.#formatOklch(
 					parsedColor,
-					s === 1 ? coreL : midL,
+					s <= 2 ? coreL : midL,
 					stepAlpha,
 					chromaScale,
 				),
 			);
 			grad.addColorStop(
 				0.5,
-				this.#formatOklch(parsedColor, edgeL, stepAlpha * 0.45, chromaScale),
+				this.#formatOklch(parsedColor, edgeL, stepAlpha * 0.44, chromaScale),
 			);
 			grad.addColorStop(
 				1,

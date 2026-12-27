@@ -39,6 +39,8 @@ export default class ShortcutController {
 		helpModal,
 		media,
 		onReverse,
+		onLayerChange,
+		onPerspectiveChange,
 		onSort,
 		onLightChange,
 		onPaletteChange,
@@ -68,6 +70,8 @@ export default class ShortcutController {
 		this.#media = media;
 		this.#callbacks = {
 			onReverse,
+			onLayerChange,
+			onPerspectiveChange,
 			onSort,
 			onLightChange,
 			onPaletteChange,
@@ -155,10 +159,24 @@ export default class ShortcutController {
 	}
 
 	#stepLegendZoom(dir) {
-		this.#legendWrapperEl?.style.setProperty(
-			"--zoom",
-			String(this.#stepValue("legendZoom", dir)),
-		);
+		const prevZoom = this.#settings.legendZoom || 1;
+		const nextZoom = this.#stepValue("legendZoom", dir);
+		if (nextZoom === prevZoom) return;
+
+		this.#legendWrapperEl?.style.setProperty("--zoom", String(nextZoom));
+
+		if (this.#settings.legendMode === "block" && this.#settings.legendWidth) {
+			const scaled = Math.round(
+				(this.#settings.legendWidth * prevZoom) / nextZoom,
+			);
+			const clamped = Math.min(
+				SETTING_RANGES.legendWidth.max,
+				Math.max(SETTING_RANGES.legendWidth.min, scaled),
+			);
+			this.#settings.legendWidth = clamped;
+			this.#legendWrapperEl?.style.setProperty("--width", String(clamped));
+		}
+
 		this.#callbacks.onLegendLayoutChange?.();
 	}
 
@@ -290,6 +308,28 @@ export default class ShortcutController {
 			"spheres:layer": () => {
 				const on = this.#toggleFlag("layerOrder");
 				this.#spheresEl?.style.setProperty("--layer-order", on ? "1" : "0");
+				if (this.#settings.perspectiveAngle) {
+					this.#settings.perspectiveAngle = -this.#settings.perspectiveAngle;
+				}
+				this.#callbacks.onLayerChange?.(on);
+			},
+			"spheres:perspectiveUp": () => {
+				const range = SETTING_RANGES.perspectiveAngle;
+				const bounds = this.#settings.layerOrder
+					? { ...range, min: 0 }
+					: { ...range, max: 0 };
+				const next = clampStep(this.#settings.perspectiveAngle, 1, bounds);
+				this.#settings.perspectiveAngle = next;
+				this.#callbacks.onPerspectiveChange?.(next);
+			},
+			"spheres:perspectiveDown": () => {
+				const range = SETTING_RANGES.perspectiveAngle;
+				const bounds = this.#settings.layerOrder
+					? { ...range, min: 0 }
+					: { ...range, max: 0 };
+				const next = clampStep(this.#settings.perspectiveAngle, -1, bounds);
+				this.#settings.perspectiveAngle = next;
+				this.#callbacks.onPerspectiveChange?.(next);
 			},
 			"spheres:sort": () => this.#callbacks.onSort?.(),
 			"spheres:scale": () => {
@@ -420,7 +460,7 @@ export default class ShortcutController {
 
 	#resolveActionId({ code, shiftKey, altKey }) {
 		if (shiftKey && altKey) {
-			return code === "KeyR" ? "canvas:resetAll" : null;
+			return code === "Backspace" ? "canvas:resetAll" : null;
 		}
 
 		if (shiftKey) {
@@ -438,7 +478,7 @@ export default class ShortcutController {
 				KeyC: "legend:place",
 				KeyT: "legend:title",
 				KeyL: "legend:toggle",
-				KeyR: "legend:reset",
+				Backspace: "legend:reset",
 			};
 			return shiftMap[code] ?? null;
 		}
@@ -452,7 +492,7 @@ export default class ShortcutController {
 				KeyB: "media:bgToggle",
 				ArrowUp: "media:bgBrightUp",
 				ArrowDown: "media:bgBrightDown",
-				KeyR: "media:reset",
+				Backspace: "media:reset",
 			};
 			return altMap[code] ?? null;
 		}
@@ -460,8 +500,10 @@ export default class ShortcutController {
 		const baseMap = {
 			ArrowRight: "spheres:spread",
 			ArrowLeft: "spheres:compact",
-			ArrowDown: "spheres:reverse",
-			ArrowUp: "spheres:layer",
+			ArrowUp: "spheres:perspectiveUp",
+			ArrowDown: "spheres:perspectiveDown",
+			KeyR: "spheres:reverse",
+			KeyZ: "spheres:layer",
 			KeyO: "spheres:sort",
 			KeyS: "spheres:scale",
 			KeyL: "spheres:light",
@@ -470,7 +512,7 @@ export default class ShortcutController {
 			KeyW: "spheres:wide",
 			KeyV: "spheres:mobile",
 			KeyE: "canvas:exportPng",
-			KeyR: "spheres:reset",
+			Backspace: "spheres:reset",
 		};
 		return baseMap[code] ?? null;
 	}

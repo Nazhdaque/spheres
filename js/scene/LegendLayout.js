@@ -249,9 +249,7 @@ export default class LegendLayout {
 				currentContentPx +
 				colGapPx +
 				wrappedItem.getBoundingClientRect().width / zoom;
-			const targetVw = Math.ceil(
-				(((neededContentPx + chromeX) * zoom) / vwPx) * 100,
-			);
+			const targetVw = Math.ceil(((neededContentPx + chromeX) / vwPx) * 100);
 			return Math.min(maxVw, Math.max(currentWidthVw + 1, targetVw));
 		}
 
@@ -259,9 +257,7 @@ export default class LegendLayout {
 		if (currentContentPx <= minContentPx + 2) return currentWidthVw;
 
 		const targetContentPx = Math.max(minContentPx, currentContentPx - 6);
-		const targetVw = Math.floor(
-			(((targetContentPx + chromeX) * zoom) / vwPx) * 100,
-		);
+		const targetVw = Math.floor(((targetContentPx + chromeX) / vwPx) * 100);
 		return Math.max(minVw, Math.min(currentWidthVw - 1, targetVw));
 	}
 

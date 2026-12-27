@@ -5,6 +5,30 @@
 	src: url(/Geologica.ttf) format(truetype);
 }
 
+@property --stage-glow-center {
+	syntax: "<color>";
+	inherits: true;
+	initial-value: oklch(0.2 0.03 280);
+}
+
+@property --stage-glow-edge {
+	syntax: "<color>";
+	inherits: true;
+	initial-value: oklch(0.14 0.02 280);
+}
+
+@property --stage-floor-glow {
+	syntax: "<color>";
+	inherits: true;
+	initial-value: transparent;
+}
+
+@property --bg-color {
+	syntax: "<color>";
+	inherits: true;
+	initial-value: oklch(0.12 0.02 280);
+}
+
 * {
 	margin: 0;
 	padding: 0;
@@ -89,6 +113,15 @@ body {
 	isolation: isolate;
 }
 
+body.is-theme-morphing {
+	transition:
+		--stage-glow-center 0.65s ease,
+		--stage-glow-edge 0.65s ease,
+		--stage-floor-glow 0.65s ease,
+		background-color 0.65s ease,
+		color 0.45s ease;
+}
+
 /* Анти-бандинг дизеринг: разбивает 8-битные кольца радиального градиента фона */
 body::after {
 	content: "";
@@ -98,7 +131,7 @@ body::after {
 	pointer-events: none;
 	opacity: 0.045;
 	mix-blend-mode: soft-light;
-	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://w3.org' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 	background-size: 160px 160px;
 }
 

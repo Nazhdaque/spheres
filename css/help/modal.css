@@ -2,15 +2,15 @@
    HELP / MODAL — ОКНО СПРАВКИ, КНОПКА ЗАКРЫТИЯ И СВЕТОВОЙ ПОРТАЛ IRIS PEEK
    ========================================================================== */
 @property --iris-inner {
-	syntax: "<length-percentage>";
+	syntax: "<length>";
 	inherits: false;
-	initial-value: 150%;
+	initial-value: 1400px;
 }
 
 @property --iris-outer {
-	syntax: "<length-percentage>";
+	syntax: "<length>";
 	inherits: false;
-	initial-value: 150%;
+	initial-value: 1440px;
 }
 
 .help-modal {
@@ -24,9 +24,11 @@
 
 	--peek-x: 50%;
 	--peek-y: 50%;
-	--peek-r: 1.75rem;
-	--iris-inner: 150%;
-	--iris-outer: 150%;
+	--peek-r: 40px;
+	--peek-r-out: 78px;
+	--peek-max: 1400px;
+	--iris-inner: var(--peek-max);
+	--iris-outer: var(--peek-max);
 
 	position: relative;
 	margin: auto;
@@ -49,8 +51,8 @@
 		transform var(--glass-out-dur) ease,
 		display var(--glass-out-dur) allow-discrete,
 		overlay var(--glass-out-dur) allow-discrete,
-		--iris-inner 0.32s cubic-bezier(0.22, 1, 0.36, 1),
-		--iris-outer 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+		--iris-inner 0.36s cubic-bezier(0.32, 0, 0.2, 1),
+		--iris-outer 0.36s cubic-bezier(0.32, 0, 0.2, 1),
 		background-color 0.25s ease;
 }
 
@@ -62,15 +64,21 @@
 		transform var(--glass-in-dur) var(--glass-ease),
 		display var(--glass-in-dur) allow-discrete,
 		overlay var(--glass-in-dur) allow-discrete,
-		--iris-inner 0.32s cubic-bezier(0.22, 1, 0.36, 1),
-		--iris-outer 0.32s cubic-bezier(0.22, 1, 0.36, 1),
-		background-color 0.25s ease;
+		--iris-inner 0.36s cubic-bezier(0.32, 0, 0.2, 1),
+		--iris-outer 0.36s cubic-bezier(0.32, 0, 0.2, 1),
+		background-color 0.28s ease;
 }
 
 .help-modal[data-peek] {
 	--iris-inner: var(--peek-r);
-	--iris-outer: calc(var(--peek-r) + 2.4rem);
+	--iris-outer: var(--peek-r-out);
 	--surface-bg: color-mix(in oklch, var(--glass-bg-elevated) 90%, black);
+	transition:
+		opacity var(--glass-in-dur) var(--glass-ease),
+		transform var(--glass-in-dur) var(--glass-ease),
+		--iris-inner 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+		--iris-outer 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+		background-color 0.22s ease;
 }
 
 .help-modal::before {
@@ -170,33 +178,33 @@
 	background-color: color-mix(in oklch, var(--accent-brass) 28%, transparent);
 }
 
-/* --- Светлая студия --- */
-body[data-theme="light"] .help-modal {
+/* --- Светлая студия (Кварц) --- */
+body[data-theme="quartz"] .help-modal {
 	--surface-sheen-lo: oklch(0.25 0.03 278 / 0.04);
 
 	font-weight: 300;
 }
 
-body[data-theme="light"] .help-modal[data-peek] {
+body[data-theme="quartz"] .help-modal[data-peek] {
 	--surface-bg: color-mix(in oklch, var(--glass-bg-elevated) 94%, white);
 }
 
-body[data-theme="light"] .help-modal::backdrop {
+body[data-theme="quartz"] .help-modal::backdrop {
 	background-color: oklch(0.22 0.03 278 / 0.28);
 }
 
-body[data-theme="light"] .help-modal__close {
+body[data-theme="quartz"] .help-modal__close {
 	background-color: oklch(1 0 0 / 0.42);
 }
 
-body[data-theme="light"] .help-modal__close:hover,
-body[data-theme="light"] .help-modal__close:focus-visible {
+body[data-theme="quartz"] .help-modal__close:hover,
+body[data-theme="quartz"] .help-modal__close:focus-visible {
 	background-color: oklch(1 0 0 / 0.85);
 	box-shadow: 0 3px 10px oklch(0.22 0.04 278 / 0.1);
 }
 
-body[data-theme="light"] .help-modal__close:hover kbd,
-body[data-theme="light"] .help-modal__close:focus-visible kbd {
+body[data-theme="quartz"] .help-modal__close:hover kbd,
+body[data-theme="quartz"] .help-modal__close:focus-visible kbd {
 	background-color: oklch(1 0 0 / 0.98);
 	box-shadow: 0 2px 6px oklch(0.22 0.04 278 / 0.12);
 }

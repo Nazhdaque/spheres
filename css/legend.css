@@ -28,11 +28,11 @@
 	pointer-events: none;
 }
 
-body[data-theme="light"] .legend {
+body[data-theme="quartz"] .legend {
 	font-weight: 220;
 }
 
-body[data-theme="light"] .legend li.is-pinned {
+body[data-theme="quartz"] .legend li.is-pinned {
 	color: oklch(from var(--c-main) calc(l * 0.56) calc(c * 1.05) h);
 }
 
@@ -83,7 +83,7 @@ body[data-mobile] .legend {
 	);
 }
 
-body[data-theme="light"] .legend h1::after {
+body[data-theme="quartz"] .legend h1::after {
 	background: linear-gradient(
 		90deg,
 		oklch(0.25 0.04 278 / 0.14) 0%,

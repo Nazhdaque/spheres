@@ -37,7 +37,7 @@
 	--focus-ring-offset: 5.5px;
 }
 
-body[data-theme="light"] {
+body[data-theme="quartz"] {
 	/* --- 1. Сцена и студийная циклорама (Светлая студия) --- */
 	--bg-color: #d6dbe9;
 	--bg-vignette-edge: oklch(0.79 0.042 276 / 0.96);
@@ -70,7 +70,7 @@ body[data-theme="light"] {
 	--scrollbar-thumb-hover: oklch(0.35 0.035 278 / 0.42);
 }
 
-body[data-theme="neon"] {
+body[data-theme="amethyst"] {
 	/* --- 1. Сцена и циклорама (Глубокий ультрафиолетовый графит, если нет картинки) --- */
 	--bg-color: #0e0c18;
 	--bg-vignette-edge: oklch(0.07 0.03 292 / 0.98);

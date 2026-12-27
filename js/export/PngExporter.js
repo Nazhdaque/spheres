@@ -15,7 +15,7 @@ export default class PngExporter {
 		legendEl,
 		logoEl = document.querySelector(".logo"),
 		title = "",
-		theme = "neon",
+		theme = "amethyst",
 		onDone = null,
 	} = {}) {
 		if (!spheresEl) return;
@@ -33,7 +33,7 @@ export default class PngExporter {
 		const ctx = canvas.getContext("2d");
 		ctx.scale(dpr, dpr);
 
-		const isLightTheme = theme === "light";
+		const isLightTheme = theme === "quartz";
 		const bodyStyles = getComputedStyle(document.body);
 
 		/* --- 1.1. Фон и студийная циклорама --- */

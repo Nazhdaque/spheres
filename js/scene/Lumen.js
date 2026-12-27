@@ -1,47 +1,40 @@
 /* ==========================================================================
-   LUMEN — ДВИЖОК ДИНАМИЧЕСКОГО СТУДИЙНОГО ОСВЕЩЕНИЯ И СТЕКЛЯННЫХ БЛИКОВ
+   LUMEN — ОПТИЧЕСКИЙ ДВИЖОК СТУДИЙНОГО СВЕТА И БЛИКОВ
    ========================================================================== */
 import ShadowCanvas from "./ShadowCanvas.js";
 
 export default class Lumen {
-	/* --- 1.1. Приватные поля и состояние источника света --- */
+	/* --- 1.1. Приватные поля и состояние прожектора --- */
 	#container;
 	#shadows;
 	#ease;
-	#minLimit;
-	#maxLimit;
-
-	#target = { x: 0.28, y: 0.72, z: 0.65 };
 	#current = { x: 0.28, y: 0.72, z: 0.65 };
-	#vw = window.innerWidth || 1;
-	#vh = window.innerHeight || 1;
-	#rafId = null;
-	#keepAliveUntil = 0;
-	#introLocked = false;
-	#pendingPointer = null;
+	#target = { x: 0.28, y: 0.72, z: 0.65 };
 	#lampPower = 1;
-	#engravedCache = null;
+	#introActive = false;
+	#rafId = null;
+	#idleUntil = 0;
 	#abortCtrl = new AbortController();
+	#vw = document.documentElement.clientWidth || 1;
+	#vh = document.documentElement.clientHeight || 1;
+
+	#geomCache = new WeakMap();
+	#lightCache = new WeakMap();
+	#engravedCache = null;
+	#legendRect = null;
+	#legendEl = null;
+	#helpModalEl = null;
 
 	/* ==========================================================================
 	   1. ИНИЦИАЛИЗАЦИЯ И ЖИЗНЕННЫЙ ЦИКЛ
 	   ========================================================================== */
-	constructor(
-		container,
-		{ ease = 0.11, limits = { min: 0.01, max: 0.99 } } = {},
-	) {
-		this.#container = container;
-		this.#shadows = new ShadowCanvas(container);
+	constructor(spheresContainer, { ease = 0.11 } = {}) {
+		this.#container = spheresContainer;
 		this.#ease = ease;
-		this.#minLimit = limits.min;
-		this.#maxLimit = limits.max;
+		this.#shadows = new ShadowCanvas(spheresContainer);
 
-		this.#apply(this.#current);
 		this.#bindEvents();
-	}
-
-	get isIntroActive() {
-		return this.#introLocked;
+		this.#keepAlive(300);
 	}
 
 	destroy() {
@@ -50,58 +43,57 @@ export default class Lumen {
 			cancelAnimationFrame(this.#rafId);
 			this.#rafId = null;
 		}
-		document.body.removeAttribute("data-intro");
-		document.body.style.removeProperty("--lamp-power");
-		this.#engravedCache = null;
 		this.#shadows?.destroy();
 		this.#shadows = null;
+		this.#geomCache = new WeakMap();
+		this.#lightCache = new WeakMap();
+		this.#engravedCache = null;
+		this.#legendRect = null;
+		this.#legendEl = null;
+		this.#helpModalEl = null;
 		this.#container = null;
 	}
 
-	beginIntro(startPos, power = 0.02) {
-		this.#introLocked = true;
-		this.#pendingPointer = null;
-		this.#lampPower = power;
-		document.body.setAttribute("data-intro", "");
-		if (startPos) {
-			this.setVirtualLamp(startPos, power);
-		}
+	refresh() {
+		this.#vw = document.documentElement.clientWidth || 1;
+		this.#vh = document.documentElement.clientHeight || 1;
+		this.#geomCache = new WeakMap();
+		this.#lightCache = new WeakMap();
+		this.#engravedCache = null;
+		this.#legendRect = null;
+		this.#apply(this.#current);
+		this.#keepAlive(520);
 	}
 
-	setVirtualLamp({ x, y, z }, power = this.#lampPower) {
-		if (!this.#container) return;
+	get isIntroActive() {
+		return this.#introActive;
+	}
+
+	beginIntro(pos = { x: 0.28, y: 0.72, z: 0.65 }, power = 0) {
+		this.#introActive = true;
 		this.#lampPower = this.#clamp(power, 0, 1);
-		const pos = {
-			x: this.#clamp(x),
-			y: this.#clamp(y),
-			z: this.#clamp(z, 0.35, 0.98),
-		};
-		this.#current = pos;
-		this.#target = { ...pos };
+		Object.assign(this.#current, pos);
+		Object.assign(this.#target, pos);
+		this.#apply(this.#current);
+	}
+
+	setVirtualLamp(pos, power = 1) {
+		if (!this.#introActive) return;
+		this.#lampPower = this.#clamp(power, 0, 1);
+		Object.assign(this.#current, pos);
+		Object.assign(this.#target, pos);
 		this.#apply(this.#current);
 	}
 
 	endIntro() {
-		this.#introLocked = false;
+		if (!this.#introActive) return;
+		this.#introActive = false;
 		this.#lampPower = 1;
-		document.body.removeAttribute("data-intro");
-		document.body.style.removeProperty("--lamp-power");
-		this.#container?.style.removeProperty("--lamp-power");
-		if (this.#pendingPointer) {
-			const { x, y } = this.#pendingPointer;
-			this.#pendingPointer = null;
-			this.#updateTarget(x, y);
-		}
-		this.#keepAlive(500);
-	}
-
-	refresh() {
-		this.#engravedCache = null;
 		this.#keepAlive(450);
 	}
 
 	/* ==========================================================================
-	   2. ОБРАБОТКА СОБЫТИЙ И ПЛАНИРОВЩИК КАДРОВ (RAF LOOP)
+	   2. ОБРАБОТКА ВВОДА И ПЛАВНАЯ ИНЕРЦИЯ ИСТОЧНИКА СВЕТА
 	   ========================================================================== */
 	#bindEvents() {
 		const { signal } = this.#abortCtrl;
@@ -109,25 +101,14 @@ export default class Lumen {
 		window.addEventListener(
 			"pointermove",
 			e => {
-				if (e.pointerType !== "mouse") return;
-				this.#updateTarget(e.clientX, e.clientY);
-			},
-			{ passive: true, signal },
-		);
+				if (this.#introActive) return;
+				const nx = this.#clamp(e.clientX / this.#vw, 0.02, 0.98);
+				const ny = this.#clamp(1 - e.clientY / this.#vh, 0.14, 0.99);
+				const distFromCenter = Math.hypot(nx - 0.5, ny - 0.55);
 
-		window.addEventListener(
-			"pointerdown",
-			e => {
-				this.#updateTarget(e.clientX, e.clientY);
-				this.#keepAlive(450);
-			},
-			{ passive: true, signal },
-		);
-
-		window.addEventListener(
-			"keydown",
-			() => {
-				this.#engravedCache = null;
+				this.#target.x = nx;
+				this.#target.y = ny;
+				this.#target.z = this.#clamp(0.95 - distFromCenter * 0.52, 0.45, 0.95);
 				this.#keepAlive(450);
 			},
 			{ passive: true, signal },
@@ -136,28 +117,7 @@ export default class Lumen {
 		window.addEventListener(
 			"resize",
 			() => {
-				this.#vw = window.innerWidth || 1;
-				this.#vh = window.innerHeight || 1;
-				this.#engravedCache = null;
-				this.#keepAlive(150);
-			},
-			{ passive: true, signal },
-		);
-
-		const helpModal = document.getElementById("help-modal");
-		helpModal?.addEventListener(
-			"close",
-			() => {
-				this.#engravedCache = null;
-				this.#keepAlive(500);
-			},
-			{ signal },
-		);
-		helpModal?.querySelector(".help-modal__grid")?.addEventListener(
-			"scroll",
-			() => {
-				this.#engravedCache = null;
-				this.#startLoop();
+				this.refresh();
 			},
 			{ passive: true, signal },
 		);
@@ -165,109 +125,69 @@ export default class Lumen {
 		this.#container?.addEventListener(
 			"scroll",
 			() => {
-				this.#keepAlive(100);
+				this.#geomCache = new WeakMap();
+				this.#apply(this.#current);
 			},
 			{ passive: true, signal },
 		);
 
-		this.#container?.addEventListener(
-			"pointerover",
-			() => {
-				this.#keepAlive(450);
-			},
-			{ passive: true, signal },
-		);
-
-		this.#container?.addEventListener(
-			"pointerout",
-			() => {
-				this.#keepAlive(450);
-			},
-			{ passive: true, signal },
-		);
-
-		this.#container?.addEventListener(
-			"transitionrun",
-			() => {
-				this.#keepAlive(480);
-			},
-			{ passive: true, signal },
-		);
+		const wakeEvents = ["pointerover", "pointerout", "transitionrun"];
+		for (const evt of wakeEvents) {
+			this.#container?.addEventListener(evt, () => this.#keepAlive(480), {
+				passive: true,
+				signal,
+			});
+		}
 
 		this.#container?.addEventListener(
 			"transitionend",
-			() => {
-				this.#keepAlive(120);
-			},
+			() => this.#keepAlive(120),
 			{ passive: true, signal },
 		);
 	}
 
-	#updateTarget(clientX, clientY) {
-		if (this.#introLocked) {
-			this.#pendingPointer = { x: clientX, y: clientY };
+	#keepAlive(ms = 400) {
+		if (this.#introActive) return;
+		this.#idleUntil = Math.max(this.#idleUntil, performance.now() + ms);
+		if (this.#rafId === null) {
+			this.#rafId = requestAnimationFrame(this.#tick);
+		}
+	}
+
+	#tick = now => {
+		if (this.#introActive) {
+			this.#rafId = null;
 			return;
 		}
 
-		const rawX = clientX / this.#vw;
-		const rawY = 1 - clientY / this.#vh;
-
-		const x = this.#clamp(rawX);
-		const y = this.#clamp(rawY);
-
-		const distFromCenter = Math.hypot(x - 0.5, y - 0.5);
-		const z = this.#clamp(1 - distFromCenter * 0.65, 0.45, 0.96);
-
-		this.#target = { x, y, z };
-		this.#startLoop();
-	}
-
-	#keepAlive(durationMs = 450) {
-		this.#keepAliveUntil = Math.max(
-			this.#keepAliveUntil,
-			performance.now() + durationMs,
-		);
-		this.#startLoop();
-	}
-
-	#clamp(val, min = this.#minLimit, max = this.#maxLimit) {
-		return Math.min(max, Math.max(min, val));
-	}
-
-	#startLoop() {
-		if (this.#rafId === null) {
-			this.#rafId = requestAnimationFrame(() => this.#tick());
-		}
-	}
-
-	#tick() {
 		const dx = this.#target.x - this.#current.x;
 		const dy = this.#target.y - this.#current.y;
 		const dz = this.#target.z - this.#current.z;
+		const isMoving =
+			Math.abs(dx) > 0.0005 || Math.abs(dy) > 0.0005 || Math.abs(dz) > 0.0005;
 
-		const isLightMoving =
-			Math.abs(dx) >= 0.0005 ||
-			Math.abs(dy) >= 0.0005 ||
-			Math.abs(dz) >= 0.0005;
-
-		if (isLightMoving) {
+		if (isMoving) {
 			this.#current.x += dx * this.#ease;
 			this.#current.y += dy * this.#ease;
 			this.#current.z += dz * this.#ease;
-		} else {
-			this.#current = { ...this.#target };
+			this.#apply(this.#current);
+		} else if (now < this.#idleUntil) {
+			this.#apply(this.#current);
 		}
 
-		this.#apply(this.#current);
-
-		if (isLightMoving || performance.now() < this.#keepAliveUntil) {
-			this.#rafId = requestAnimationFrame(() => this.#tick());
+		if (isMoving || now < this.#idleUntil) {
+			this.#rafId = requestAnimationFrame(this.#tick);
 		} else {
 			this.#rafId = null;
 		}
+	};
+
+	#clamp(val, min, max) {
+		return Math.min(max, Math.max(min, val));
 	}
+
 	/* ==========================================================================
-	   3. РАСЧЁТ ПАРАЛЛАКСА СВЕТА, БЛИКОВ СТЕКЛА И СБОР ГЕОМЕТРИИ СФЕР
+	   3. РАСЧЁТ ПАРАЛЛАКСА СВЕТА, БЛИКОВ СТЕКЛА И СБОР 3D-ГЕОМЕТРИИ СФЕР
 	   ========================================================================== */
 	#getHelpEngraved(helpEl) {
 		if (this.#engravedCache) return this.#engravedCache;
@@ -283,15 +203,26 @@ export default class Lumen {
 	}
 
 	#updateGlassSheen(lampX, lampY) {
-		const surfaces = document.querySelectorAll(
-			".legend, #help-modal[open], .tooltip:popover-open",
-		);
+		if (!this.#legendEl?.isConnected) {
+			this.#legendEl = document.querySelector(".legend");
+			this.#legendRect = null;
+		}
+		if (!this.#helpModalEl?.isConnected) {
+			this.#helpModalEl = document.getElementById("help-modal");
+		}
 
-		for (const el of surfaces) {
+		for (const el of [this.#legendEl, this.#helpModalEl]) {
 			if (!el?.isConnected || el.hidden) continue;
+			if (el === this.#helpModalEl && !el.open) continue;
 
-			const rect = el.getBoundingClientRect();
-			if (!rect.width) continue;
+			const isLegend = el === this.#legendEl;
+			const rect = isLegend
+				? (this.#legendRect ??= el.getBoundingClientRect())
+				: el.getBoundingClientRect();
+			if (!rect.width) {
+				if (isLegend) this.#legendRect = null;
+				continue;
+			}
 
 			const zoom = parseFloat(el.style.getPropertyValue("--zoom")) || 1;
 			el.style.setProperty(
@@ -303,7 +234,7 @@ export default class Lumen {
 				`${((lampY - rect.top) / zoom).toFixed(1)}px`,
 			);
 
-			if (el.id === "help-modal") {
+			if (el === this.#helpModalEl) {
 				const engraved = this.#getHelpEngraved(el);
 				for (let i = 0; i < engraved.length; i++) {
 					const item = engraved[i];
@@ -324,38 +255,65 @@ export default class Lumen {
 	#measureSpheres() {
 		const children = this.#container.children;
 		const total = children.length;
+		const layerInverted =
+			this.#container.style.getPropertyValue("--layer-order") === "1";
 		const measured = [];
-		let baselineY = 0;
+		const isAnimatingLayout = performance.now() < this.#idleUntil;
 
 		for (let i = 0; i < total; i++) {
 			const el = children[i];
-			const widthPx = el.offsetWidth;
-			if (!widthPx) continue;
-
-			const rect = el.getBoundingClientRect();
 			const isHovered = el.matches(":hover");
 			const isPinned = el.classList.contains("is-pinned");
 			const isLegendActive = el.classList.contains("legend-active");
-			const isRaised = isHovered || isPinned || isLegendActive;
+			const isActiveState = isHovered || isPinned || isLegendActive;
 
-			if (!isRaised && rect.bottom > baselineY) {
-				baselineY = rect.bottom;
+			let geom = this.#geomCache.get(el);
+			if (!geom || isActiveState || isAnimatingLayout) {
+				const widthPx = geom?.widthPx || el.offsetWidth;
+				if (!widthPx) continue;
+				const rect = el.getBoundingClientRect();
+
+				let restBottom = geom?.restBottom;
+				if (!isActiveState) {
+					restBottom = rect.bottom;
+				} else if (restBottom === undefined) {
+					restBottom = rect.bottom;
+				}
+
+				geom = { widthPx, rect, restBottom };
+				this.#geomCache.set(el, geom);
 			}
 
-			measured.push({ el, i, widthPx, rect, isHovered, isPinned, isRaised });
+			const { widthPx, rect, restBottom } = geom;
+			const liftPx = Math.max(0, restBottom - rect.bottom);
+			const isRaised = isActiveState || liftPx > 1.5;
+
+			const customZ = parseFloat(el.style.getPropertyValue("--depth-z"));
+			const defaultFrontness =
+				total > 1 ? (layerInverted ? total - 1 - i : i) / (total - 1) : 0.5;
+			const groundZ = Number.isFinite(customZ)
+				? this.#clamp(customZ, 0, 1)
+				: 1 - defaultFrontness;
+
+			const groundX = rect.left + rect.width * 0.5;
+			const groundY = restBottom;
+
+			measured.push({
+				el,
+				i,
+				widthPx,
+				rect,
+				groundX,
+				groundY,
+				groundZ,
+				liftPx,
+				isHovered,
+				isPinned,
+				isRaised,
+			});
 		}
 
-		if (!baselineY && measured.length) {
-			baselineY = Math.max(...measured.map(m => m.rect.bottom));
-		}
-
-		for (const item of measured) {
-			if (!item.isRaised && baselineY - item.rect.bottom > 2) {
-				item.isRaised = true;
-			}
-		}
-
-		return { measured, baselineY, total };
+		return { measured, total };
 	}
 
 	#apply({ x, y, z }) {
@@ -368,64 +326,96 @@ export default class Lumen {
 
 		this.#updateGlassSheen(lampX, lampY);
 
-		const helpModal = document.getElementById("help-modal");
-		if (helpModal?.open && !helpModal.hasAttribute("data-peek")) {
+		if (!this.#helpModalEl?.isConnected) {
+			this.#helpModalEl = document.getElementById("help-modal");
+		}
+		if (
+			this.#helpModalEl?.open &&
+			!this.#helpModalEl.hasAttribute("data-peek")
+		) {
 			return;
 		}
 
-		const posX = x.toFixed(4);
-		const posY = y.toFixed(4);
-		const posZ = z.toFixed(4);
-		const powerStr = this.#lampPower.toFixed(4);
+		const posX = x.toFixed(3);
+		const posY = y.toFixed(3);
+		const posZ = z.toFixed(3);
+		const powerStr = this.#lampPower.toFixed(3);
 
-		document.body.style.setProperty("--light-pos-x", posX);
-		document.body.style.setProperty("--light-pos-y", posY);
-		document.body.style.setProperty("--lamp-power", powerStr);
+		const bodyStyle = document.body.style;
+		const containerStyle = this.#container.style;
 
-		this.#container.style.setProperty("--light-pos-x", posX);
-		this.#container.style.setProperty("--light-pos-y", posY);
-		this.#container.style.setProperty("--light-pos-z", posZ);
-		this.#container.style.setProperty("--lamp-power", powerStr);
+		bodyStyle.setProperty("--light-pos-x", posX);
+		bodyStyle.setProperty("--light-pos-y", posY);
+		bodyStyle.setProperty("--lamp-power", powerStr);
 
-		const { measured, baselineY, total } = this.#measureSpheres();
+		containerStyle.setProperty("--light-pos-x", posX);
+		containerStyle.setProperty("--light-pos-y", posY);
+		containerStyle.setProperty("--light-pos-z", posZ);
+		containerStyle.setProperty("--lamp-power", powerStr);
+
+		const { measured, total } = this.#measureSpheres();
 		const backAmount = Math.max(0, (y - 0.78) / 0.21);
+		const backStr = backAmount.toFixed(3);
+		const lampZ = 1 - y * 0.65;
 
-		const sceneSnapshot = [];
-		for (const m of measured) {
-			const { el, rect, isRaised } = m;
-			const cx = rect.left + rect.width / 2;
-			const cy = rect.top + rect.height / 2;
-			const contactY = isRaised ? baselineY : rect.bottom;
+		const sceneSnapshot = new Array(measured.length);
+		for (let idx = 0; idx < measured.length; idx++) {
+			const m = measured[idx];
+			const { el, rect, groundX, groundY, groundZ } = m;
+			const cx = groundX;
+			const cy = rect.top + rect.height * 0.5;
+			const zOffset = groundZ - 0.5;
 
 			const deltaX = (lampX - cx) / vw;
-			const deltaY = (cy - lampY) / vh;
-			const floorDeltaY = (contactY - lampY) / vh;
+			const deltaY = (cy - lampY) / vh - zOffset * 0.48;
+			const floorDeltaY = (groundY - lampY) / vh - zOffset * 0.62;
 
-			const lx = this.#clamp(0.5 + deltaX * 1.15, -0.18, 1.18);
+			const lx = this.#clamp(0.5 + deltaX * 1.18, -0.18, 1.18);
 			const ly = this.#clamp(
-				0.5 + deltaY * 0.92 + backAmount * 0.22,
+				0.5 + deltaY * 0.94 + backAmount * 0.22 + zOffset * 0.24,
 				0.22,
-				1.16,
+				1.18,
 			);
-			const floorLy = this.#clamp(0.5 + floorDeltaY * 1.05, 0.26, 1.32);
+			const floorLy = this.#clamp(0.5 + floorDeltaY * 1.08, 0.24, 1.36);
 
-			const localDist = Math.hypot(lx - 0.5, ly - 0.5);
-			const lz = this.#clamp(1 - localDist * 0.55, 0.45, 0.96);
+			const dz3d = (groundZ - lampZ) * 0.85;
+			const dist3d = Math.hypot(lx - 0.5, ly - 0.5, dz3d);
+			const lz = this.#clamp(1.08 - dist3d * 0.72, 0.32, 1.0);
 
-			el.style.setProperty("--light-pos-x", lx.toFixed(4));
-			el.style.setProperty("--light-pos-y", ly.toFixed(4));
-			el.style.setProperty("--light-pos-z", lz.toFixed(4));
-			el.style.setProperty("--light-back", backAmount.toFixed(4));
+			const lxStr = lx.toFixed(3);
+			const lyStr = ly.toFixed(3);
+			const lzStr = lz.toFixed(3);
+			const cached = this.#lightCache.get(el);
 
-			sceneSnapshot.push({
+			if (
+				!cached ||
+				cached.lx !== lxStr ||
+				cached.ly !== lyStr ||
+				cached.lz !== lzStr ||
+				cached.back !== backStr
+			) {
+				const st = el.style;
+				st.setProperty("--light-pos-x", lxStr);
+				st.setProperty("--light-pos-y", lyStr);
+				st.setProperty("--light-pos-z", lzStr);
+				st.setProperty("--light-back", backStr);
+				this.#lightCache.set(el, {
+					lx: lxStr,
+					ly: lyStr,
+					lz: lzStr,
+					back: backStr,
+				});
+			}
+
+			sceneSnapshot[idx] = {
 				...m,
 				light: { x: lx, y: ly, z: lz, floorY: floorLy, back: backAmount },
-			});
+			};
 		}
 
 		this.#shadows?.render(
 			{ x, y, z, back: backAmount, power: this.#lampPower },
-			{ items: sceneSnapshot, baselineY, total },
+			{ items: sceneSnapshot, total },
 		);
 	}
 }

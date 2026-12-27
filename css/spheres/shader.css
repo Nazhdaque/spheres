@@ -5,83 +5,94 @@
 	--light-hue: 260;
 	--light-chroma: 0;
 	--light-overlay-alpha: 0;
-	--light-rim-alpha: 0.3;
+	--light-tint-mix: 0%;
+	--light-body-tint: oklch(0.85 0 0);
+	--light-spread: 1;
+	--light-rim-alpha: 0.32;
 	--light-specular-boost: 1;
-	--rim-base-alpha: 0.34;
+	--rim-base-alpha: 0.36;
 	--spec-size-mult: 1;
 	--spec-tint: oklch(1 0 0);
 	--shade-depth: 0.28;
 }
 
 .spheres[data-light="warm"] {
-	--light-hue: 72;
-	--light-chroma: 0.22;
-	--light-overlay-alpha: 0.095;
-	--light-rim-alpha: 0.38;
-	--light-specular-boost: 1.05;
-	--rim-base-alpha: 0.4;
-	--spec-size-mult: 1.06;
-	--spec-tint: oklch(0.97 0.075 76);
-	--shade-depth: 0.26;
+	--light-hue: 68;
+	--light-chroma: 0.19;
+	--light-overlay-alpha: 0.035;
+	--light-tint-mix: 18%;
+	--light-body-tint: oklch(0.88 0.16 70);
+	--light-spread: 1.12;
+	--light-rim-alpha: 0.42;
+	--light-specular-boost: 1.08;
+	--rim-base-alpha: 0.44;
+	--spec-size-mult: 1.1;
+	--spec-tint: oklch(0.97 0.13 72);
+	--shade-depth: 0.24;
 }
 
 .spheres[data-light="cool"] {
 	--light-hue: 222;
-	--light-chroma: 0.23;
-	--light-overlay-alpha: 0.085;
-	--light-rim-alpha: 0.48;
-	--light-specular-boost: 1.12;
-	--rim-base-alpha: 0.48;
-	--spec-size-mult: 0.78;
-	--spec-tint: oklch(0.97 0.055 224);
-	--shade-depth: 0.2;
+	--light-chroma: 0.2;
+	--light-overlay-alpha: 0.03;
+	--light-tint-mix: 18%;
+	--light-body-tint: oklch(0.86 0.16 222);
+	--light-spread: 0.88;
+	--light-rim-alpha: 0.54;
+	--light-specular-boost: 1.18;
+	--rim-base-alpha: 0.54;
+	--spec-size-mult: 0.68;
+	--spec-tint: oklch(0.96 0.12 222);
+	--shade-depth: 0.19;
 }
 
-body[data-theme="light"] .spheres > * {
+body[data-theme="quartz"] .spheres > * {
 	color: oklch(from white l c h / 0.94);
 	--ao-base-opacity: 0.42;
 	--bounce-size-factor: clamp(0, calc((var(--size) - 2.4) * 0.028), 0.16);
 	--shade-depth: 0.44;
 }
 
-body[data-theme="light"] .spheres[data-light="cool"] > * {
+body[data-theme="quartz"] .spheres[data-light="cool"] > * {
 	--shade-depth: 0.34;
 }
 
-/* --- Калибровка пресетов света под Светлую студию --- */
-body[data-theme="light"] .spheres[data-light="warm"] {
+body[data-theme="quartz"] .spheres[data-light="warm"] {
 	--light-hue: 76;
-	--light-overlay-alpha: 0.11;
+	--light-tint-mix: 13%;
 	--rim-base-alpha: 0.38;
 }
 
-/* --- Калибровка пресетов света под тему Неон (рефлексы цифровой среды) --- */
-body[data-theme="neon"] .spheres {
+body[data-theme="amethyst"] .spheres {
 	--light-hue: 292;
-	--light-chroma: 0.16;
+	--light-chroma: 0.12;
 	--light-rim-alpha: 0.44;
 	--rim-base-alpha: 0.44;
 	--shade-depth: 0.24;
 }
 
-body[data-theme="neon"] .spheres[data-light="warm"] {
-	--light-hue: 58;
-	--light-chroma: 0.24;
-	--light-overlay-alpha: 0.11;
+body[data-theme="amethyst"] .spheres[data-light="warm"] {
+	--light-hue: 66;
+	--light-chroma: 0.17;
+	--light-overlay-alpha: 0.022;
+	--light-tint-mix: 16%;
+	--light-body-tint: oklch(0.86 0.15 68);
 	--light-rim-alpha: 0.46;
-	--spec-tint: oklch(0.97 0.09 68);
+	--spec-tint: oklch(0.96 0.12 72);
 	--shade-depth: 0.22;
 }
 
-body[data-theme="neon"] .spheres[data-light="cool"] {
-	--light-hue: 215;
-	--light-chroma: 0.25;
-	--light-overlay-alpha: 0.1;
+body[data-theme="amethyst"] .spheres[data-light="cool"] {
+	--light-hue: 218;
+	--light-chroma: 0.18;
+	--light-overlay-alpha: 0.022;
+	--light-tint-mix: 17%;
+	--light-body-tint: oklch(0.85 0.15 218);
 	--light-rim-alpha: 0.52;
 	--rim-base-alpha: 0.54;
-	--spec-size-mult: 0.74;
-	--spec-tint: oklch(0.97 0.08 215);
-	--shade-depth: 0.19;
+	--spec-size-mult: 0.8;
+	--spec-tint: oklch(0.95 0.11 218);
+	--shade-depth: 0.2;
 }
 
 .spheres > * {
@@ -100,11 +111,11 @@ body[data-theme="neon"] .spheres[data-light="cool"] {
 	--edge-y: clamp(0, calc(var(--dy-abs) * 1.65), 0.85);
 
 	--spec-rx: calc(
-		(34% + var(--light-z-val) * 16%) * var(--spec-size-mult) *
+		(26% + var(--light-z-val) * 28%) * var(--spec-size-mult) *
 			(1 - var(--edge-x) * 0.55 + var(--edge-y) * 0.22)
 	);
 	--spec-ry: calc(
-		(34% + var(--light-z-val) * 16%) * var(--spec-size-mult) *
+		(26% + var(--light-z-val) * 28%) * var(--spec-size-mult) *
 			(1 - var(--edge-y) * 0.6 + var(--edge-x) * 0.2)
 	);
 
@@ -153,7 +164,8 @@ body[data-theme="neon"] .spheres[data-light="cool"] {
 		calc(var(--specular-opacity) * var(--light-specular-boost))
 	);
 
-	--ao-base-opacity: 0.58;
+	--depth-val: var(--depth-z, 0.5);
+	--ao-base-opacity: calc(0.52 + var(--depth-val) * 0.22);
 	--ao-bottom-fade: clamp(0.15, calc((var(--light-y-val) - 0.14) * 2.2), 1);
 	--ao-opacity: calc(var(--ao-base-opacity) * var(--ao-bottom-fade));
 	--ao-x: calc(50% + (0.5 - var(--light-x-val)) * 18%);
@@ -173,14 +185,21 @@ body[data-theme="neon"] .spheres[data-light="cool"] {
 		)
 	);
 
+	--wall-bounce-boost: clamp(0, calc(var(--dx-abs) * 0.14), 0.06);
+
 	/* --- 4.4. Цветовая модель в пространстве OKLCH --- */
 	--c-dark-calculated: oklch(
 		from var(--c-main) calc(l * var(--shade-depth)) calc(c * 1.02) h
 	);
+	--c-tinted-main: color-mix(
+		in oklch,
+		var(--c-main),
+		var(--light-body-tint) var(--light-tint-mix)
+	);
 	--c-lit-surface: color-mix(
 		in oklch,
 		var(--c-dark-calculated),
-		var(--c-main) calc(22% + 78% * var(--effective-specular))
+		var(--c-tinted-main) calc(22% + 78% * var(--effective-specular))
 	);
 	--c-light-calculated: color-mix(
 		in oklch,
@@ -189,7 +208,13 @@ body[data-theme="neon"] .spheres[data-light="cool"] {
 	);
 	--c-reflex-calculated: oklch(
 		from var(--c-main)
-			calc(l * (var(--shade-depth) + 0.05 * var(--specular-opacity)))
+			calc(
+				l *
+					(
+						var(--shade-depth) + 0.05 * var(--specular-opacity) +
+							var(--wall-bounce-boost, 0)
+					)
+			)
 			calc(c * 0.85) h
 	);
 	--c-rim-calculated: color-mix(
@@ -198,11 +223,16 @@ body[data-theme="neon"] .spheres[data-light="cool"] {
 		oklch(0.94 var(--light-chroma) var(--light-hue)) 62%
 	);
 
-	--g-point-1: calc(14% + var(--light-z-val) * 5%);
-	--g-point-2: calc(50% + var(--light-z-val) * 6%);
-	--g-point-3: calc(84% + var(--light-z-val) * 4%);
+	--g-point-1: calc((14% + var(--light-z-val) * 5%) * var(--light-spread));
+	--g-point-2: calc((50% + var(--light-z-val) * 6%) * var(--light-spread));
+	--g-point-3: min(
+		96%,
+		calc((84% + var(--light-z-val) * 4%) * var(--light-spread))
+	);
 
 	/* --- 4.5. Раскладка, слои и многослойный шейдер сферы --- */
+	contain: layout style;
+	will-change: transform;
 	position: relative;
 	z-index: calc(
 		(1 - var(--layer-order, 0)) * sibling-index() + var(--layer-order, 0) *
@@ -334,13 +364,8 @@ body[data-theme="neon"] .spheres[data-light="cool"] {
 	/* --- 4.6. 3D-контекст и переходы --- */
 	transform-origin: bottom center;
 	cursor: pointer;
-	transform: translate3d(0, 0, 0) scale(1, 1);
-
-	transition:
-		width 0.4s cubic-bezier(0.25, 1, 0.5, 1),
-		margin-inline-start 0.4s cubic-bezier(0.25, 1, 0.5, 1),
-		transform 0.36s cubic-bezier(0.25, 1, 0.5, 1),
-		filter 0.32s ease;
+	transform: translate3d(var(--persp-x, 0px), var(--persp-y, 0px), 0)
+		scale(var(--persp-scale, 1), var(--persp-scale, 1));
 
 	text-shadow:
 		0 var(--text-contact-y) var(--text-contact-blur) oklch(0 0 0 / 0.52),

@@ -80,6 +80,6 @@
 	color: var(--text-main);
 }
 
-body[data-theme="light"] .tooltip {
+[data-theme="quartz"] .tooltip {
 	font-weight: 220;
 }

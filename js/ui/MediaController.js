@@ -18,7 +18,7 @@ export default class MediaController {
 	#defaultLogoSrc;
 	#logoUrl = null;
 	#bgUrl = null;
-	#theme = "neon";
+	#theme = "amethyst";
 
 	#logoVisible = true;
 	#logoZoom = 1;
@@ -43,7 +43,7 @@ export default class MediaController {
 	   2. ПУБЛИЧНОЕ API УПРАВЛЕНИЯ ТЕМОЙ, ЛОГОТИПОМ И ФОНОМ
 	   ========================================================================== */
 	setTheme(theme) {
-		this.#theme = theme === "light" ? "light" : "dark";
+		this.#theme = theme === "quartz" ? "quartz" : "graphite";
 		this.#syncDefaultLogoTheme();
 	}
 
@@ -126,7 +126,7 @@ export default class MediaController {
 		if (!this.#logoEl || this.#logoUrl || !this.#defaultLogoSrc) return;
 
 		const themedSrc =
-			this.#theme === "light"
+			this.#theme === "quartz"
 				? this.#defaultLogoSrc.replace(/-w(\.[^.]+)$/i, "-b$1")
 				: this.#defaultLogoSrc.replace(/-b(\.[^.]+)$/i, "-w$1");
 

@@ -197,7 +197,7 @@
 }
 
 /* --- Светлая студия (линии и заголовки) --- */
-body[data-theme="light"] .help-modal__header::after {
+[data-theme="quartz"] .help-modal__header::after {
 	background:
 		radial-gradient(
 			7rem circle at var(--el-sheen-x, -20rem)
@@ -213,7 +213,7 @@ body[data-theme="light"] .help-modal__header::after {
 		);
 }
 
-body[data-theme="light"] .help-modal__row:not(:last-child)::after {
+[data-theme="quartz"] .help-modal__row:not(:last-child)::after {
 	background:
 		radial-gradient(
 			6rem circle at var(--el-sheen-x, -20rem)
@@ -224,7 +224,7 @@ body[data-theme="light"] .help-modal__row:not(:last-child)::after {
 		oklch(0.25 0.04 278 / 0.08);
 }
 
-body[data-theme="light"] .help-modal__section h3 {
+[data-theme="quartz"] .help-modal__section h3 {
 	color: var(--text-main);
 }
 
