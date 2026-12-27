@@ -38,8 +38,8 @@
 	<link rel="icon"
 				type="image/svg+xml"
 				href="favicon.svg">
-  <script type="module" crossorigin src="/spheres/assets/index-CuZrvOcy.js"></script>
-  <link rel="stylesheet" crossorigin href="/spheres/assets/index-CozQIR24.css">
+  <script type="module" crossorigin src="/spheres/assets/index-DR92y8_i.js"></script>
+  <link rel="stylesheet" crossorigin href="/spheres/assets/index-QWmgclmN.css">
 </head>
 
 <body>
@@ -67,11 +67,10 @@
 			</header>
 			<ul class="help-modal__bullets">
 				<li>Ваши данные, ваши цвета, ваш фон, ваш лого</li>
-				<li>Для живых демо и готовых слайдов одним нажатием кнопки</li>
+				<li>Живые демо и готовые слайды одним нажатием кнопки</li>
 				<li>Моментально и очень просто: <code>copy</code> → <code>paste</code> → <code>done</code>!</li>
 				<li>Математически честные пропорции в <strong>сбалансированном</strong> диапазоне</li>
 				<li>Масштаб по площади, логарифму или диаметру</li>
-				<li>Понимает валюты, пробелы и сокращения (тыс., млн, млрд)</li>
 				<li>Работает в вашем браузере, данные никуда не передаются</li>
 				<li>Данные зашиваются в ссылку, которой можно поделиться</li>
 			</ul>
@@ -101,7 +100,8 @@
 				<li>
 					Для замены фона или логотипа (файл должен называться <code>logo</code>) просто перетащите файлы на экран
 				</li>
-				<li>Взаимодействуйте, управляйте с помощью горячих клавиш или кликайте по кнопкам ниже</li>
+				<li>Взаимодействуйте, управляйте с помощью горячих клавиш или мышкой, кнопки в этой справке интерактивны
+				</li>
 			</ul>
 		</section>
 
@@ -122,16 +122,20 @@
 					<dd>Сортировка: исходная / по возрастанию / по убыванию</dd>
 				</div>
 				<div class="help-modal__row">
-					<dt><kbd data-action="spheres:layer">↑</kbd></dt>
-					<dd>Наложение: справа / слева</dd>
+					<dt><kbd data-action="spheres:reverse">R</kbd></dt>
+					<dd>Реверс: да / нет</dd>
 				</div>
 				<div class="help-modal__row">
-					<dt><kbd data-action="spheres:reverse">↓</kbd></dt>
-					<dd>Реверс: да / нет</dd>
+					<dt><kbd data-action="spheres:layer">Z</kbd></dt>
+					<dd>Наложение: справа / слева</dd>
 				</div>
 				<div class="help-modal__row">
 					<dt><kbd data-action="spheres:compact">←</kbd> <kbd data-action="spheres:spread">→</kbd></dt>
 					<dd>Сдвинуть / раздвинуть</dd>
+				</div>
+				<div class="help-modal__row">
+					<dt><kbd data-action="spheres:perspectiveUp">↑</kbd> <kbd data-action="spheres:perspectiveDown">↓</kbd></dt>
+					<dd>Перспектива: вглубь / обратно</dd>
 				</div>
 				<div class="help-modal__row">
 					<dt><kbd data-action="spheres:wide">W</kbd></dt>
@@ -158,7 +162,7 @@
 					<dd>Открепить все</dd>
 				</div>
 				<div class="help-modal__row">
-					<dt><kbd data-action="spheres:reset">R</kbd></dt>
+					<dt><kbd data-action="spheres:reset">Backspace</kbd></dt>
 					<dd>Сбросить настройки сфер</dd>
 				</div>
 			</dl>
@@ -201,7 +205,7 @@
 					<dd>Скрыть / показать</dd>
 				</div>
 				<div class="help-modal__row">
-					<dt><kbd data-mod>Shift</kbd> + <kbd data-action="legend:reset">R</kbd></dt>
+					<dt><kbd data-mod>Shift</kbd> + <kbd data-action="legend:reset">Backspace</kbd></dt>
 					<dd>Сбросить настройки легенды</dd>
 				</div>
 			</dl>
@@ -213,7 +217,7 @@
 			<dl class="help-modal__list">
 				<div class="help-modal__row">
 					<dt><kbd data-mod>Alt</kbd> + <kbd data-action="canvas:theme">T</kbd></dt>
-					<dd>Тема: неон / тёмная / светлая</dd>
+					<dd>Тема: аметист / графит / кварц</dd>
 				</div>
 				<div class="help-modal__row">
 					<dt><kbd data-mod>Alt</kbd> + <kbd data-action="media:logoToggle">L</kbd></dt>
@@ -234,7 +238,7 @@
 					<dd>Свой фон (если есть): яркость больше / меньше</dd>
 				</div>
 				<div class="help-modal__row">
-					<dt><kbd data-mod>Alt</kbd> + <kbd data-action="media:reset">R</kbd></dt>
+					<dt><kbd data-mod>Alt</kbd> + <kbd data-action="media:reset">Backspace</kbd></dt>
 					<dd>Сбросить настройки лого и фона</dd>
 				</div>
 			</dl>
@@ -261,8 +265,9 @@
 					<dd>Фокусировка и навигация с клавиатуры</dd>
 				</div>
 				<div class="help-modal__row">
-					<dt><kbd data-mod>Shift</kbd> + <kbd data-mod>Alt</kbd> + <kbd data-action="canvas:resetAll">R</kbd></dt>
-					<dd>Полный сброс всех настроек и данных</dd>
+					<dt><kbd data-mod>Shift</kbd> + <kbd data-mod>Alt</kbd> + <kbd data-action="canvas:resetAll">Backspace</kbd>
+					</dt>
+					<dd>Сбросить все настройки</dd>
 				</div>
 			</dl>
 		</section>
