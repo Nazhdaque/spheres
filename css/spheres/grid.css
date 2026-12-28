@@ -13,9 +13,10 @@
 	display: grid;
 	grid-auto-flow: column;
 	grid-auto-columns: max-content;
+	justify-content: safe center;
 	align-items: end;
-	width: fit-content;
-	margin-inline: auto;
+	width: 100%;
+	padding-block: 4rem 1.75rem;
 	font-weight: 600;
 }
 
@@ -23,15 +24,16 @@
 	margin-inline-start: 0;
 }
 
-body[data-wide] .spheres {
+body[data-wide] .spheres,
+body[data-mobile] .spheres {
 	justify-content: safe center;
 	min-width: 0;
-	width: 100%;
-	margin-inline: 0;
+	width: calc(100% + var(--edge-inset));
+	margin-inline: 0 calc(var(--edge-inset) * -1);
+	padding-block: 4rem 1.75rem;
+	padding-inline: 0 var(--edge-inset);
 	overflow-x: auto;
 	overflow-y: hidden;
-	padding-block: 4rem 1.75rem;
-	padding-inline: 1.5rem;
 	scrollbar-width: thin;
 	scrollbar-color: oklch(from var(--indigo-500) l c h / 0.35) transparent;
 }
@@ -39,16 +41,6 @@ body[data-wide] .spheres {
 body[data-mobile] .spheres {
 	grid-area: spheres;
 	align-self: center;
-	justify-content: safe center;
-	min-width: 0;
-	width: 100%;
-	margin-inline: 0;
-	overflow-x: auto;
-	overflow-y: hidden;
-	padding-block: 4rem 1.75rem;
-	padding-inline: 1.5rem;
-	scrollbar-width: thin;
-	scrollbar-color: oklch(from var(--indigo-500) l c h / 0.35) transparent;
 }
 
 @media (width <= 768px) {
@@ -56,7 +48,9 @@ body[data-mobile] .spheres {
 		--min-screen-size: 2;
 		--max-screen-size: 9;
 		--font-scale-max: 0.14rem;
+		width: calc(100% + 1.25rem);
+		margin-inline: 0 -1.25rem;
 		padding-block: 2.5rem 1.5rem;
-		padding-inline: 1.25rem;
+		padding-inline: 0 1.25rem;
 	}
 }

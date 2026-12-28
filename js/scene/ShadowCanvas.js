@@ -170,15 +170,24 @@ export default class ShadowCanvas {
 		this.#floorCtx.save();
 		this.#floorCtx.globalAlpha = power;
 		for (let i = 0; i < count; i++) {
-			this.#drawFloorReflection(
-				this.#floorCtx,
-				items[i],
-				isLightTheme,
-				lightPreset,
-			);
+			const it = items[i];
+			if (
+				it.baseCenterX + it.radius * 3.2 < 0 ||
+				it.baseCenterX - it.radius * 3.2 > this.#width
+			) {
+				continue;
+			}
+			this.#drawFloorReflection(this.#floorCtx, it, isLightTheme, lightPreset);
 		}
 		for (let i = 0; i < count; i++) {
-			this.#drawFloorShadow(this.#floorCtx, items[i], isLightTheme);
+			const it = items[i];
+			if (
+				it.baseCenterX + it.radius * 3.2 < 0 ||
+				it.baseCenterX - it.radius * 3.2 > this.#width
+			) {
+				continue;
+			}
+			this.#drawFloorShadow(this.#floorCtx, it, isLightTheme);
 		}
 		this.#floorCtx.restore();
 
