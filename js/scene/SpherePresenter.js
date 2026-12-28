@@ -62,14 +62,6 @@ export default class SpherePresenter {
 				item.legendEl.style.setProperty("--c-main", colorString);
 			}
 		}
-
-		if (this.#legendListEl) {
-			this.#legendListEl.style.display = "none";
-			void this.#legendListEl.offsetHeight;
-			this.#legendListEl.style.display = "";
-		}
-
-		this.#spheresEl?.dispatchEvent(new Event("scroll"));
 	}
 
 	/* ==========================================================================

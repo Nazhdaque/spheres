@@ -24,7 +24,6 @@ import TooltipController from "./ui/TooltipController.js";
 import HelpModal from "./ui/HelpModal.js";
 import ShortcutController from "./ui/ShortcutController.js";
 import { SpheresNavigation, LegendNavigation } from "./ui/FocusNavigator.js";
-import PngExporter from "./export/PngExporter.js";
 
 class App {
 	#rootEl;
@@ -32,9 +31,7 @@ class App {
 	#state = null;
 	#layoutMeta = {
 		desiredCols: 1,
-		userPinnedCols: false,
-		avgLen: 12,
-		maxWordLen: 8,
+		targetLen: 14,
 	};
 	#defaultTitle = document.title;
 
@@ -198,9 +195,7 @@ class App {
 
 		this.#layoutMeta = {
 			desiredCols: layout.cols,
-			userPinnedCols: false,
-			avgLen: layout.avgLen,
-			maxWordLen: layout.maxWordLen,
+			targetLen: layout.targetLen,
 		};
 	}
 
@@ -278,6 +273,7 @@ class App {
 			legendEl: this.#dom.legend,
 			legendListEl: this.#dom.legendList,
 			state: this.#state,
+			baseItems: this.#baseItems,
 			layoutMeta: this.#layoutMeta,
 			scale,
 			lumen,
@@ -356,7 +352,6 @@ class App {
 				onResetMedia: () => this.#media?.resetAdjustments(),
 				onReset: () => this.#resetAll(),
 				onHardReload: () => this.#prepareHardReload(),
-				onExportPng: () => this.#exportPng(),
 			}),
 		};
 
@@ -365,7 +360,7 @@ class App {
 		}
 
 		this.#dom.spheres?.setAttribute("data-no-transition", "");
-		layout.refresh({ checkCollision: true, resetScroll: true });
+		layout.refresh({ syncViewport: true, resetScroll: true });
 		nextPaint(() => {
 			this.#dom.spheres?.removeAttribute("data-no-transition");
 		});
@@ -494,26 +489,6 @@ class App {
 		}
 	}
 
-	async #exportPng() {
-		this.#helpModal?.close();
-		this.#tooltip?.hide();
-		this.#view.presenter?.setHoverPair(null);
-
-		await PngExporter.export({
-			spheresEl: this.#dom.spheres,
-			legendEl: this.#dom.legend,
-			title: this.#state?.title ?? "",
-			theme: this.#state?.theme ?? "amethyst",
-			onDone: () => {
-				const accent =
-					getComputedStyle(document.body)
-						.getPropertyValue("--toast-tone")
-						.trim() || "oklch(0.74 0.15 295)";
-				this.#tooltip?.showToast("Экспорт", "PNG сохранён", accent);
-			},
-		});
-	}
-
 	#bindRootEvents(signal) {
 		this.#rootEl.addEventListener(
 			"mouseover",
@@ -561,14 +536,14 @@ class App {
 		window.addEventListener(
 			"resize",
 			() =>
-				this.#view.layout?.refresh({ checkCollision: true, resetScroll: true }),
+				this.#view.layout?.refresh({ syncViewport: true, resetScroll: true }),
 			{ passive: true, signal },
 		);
 
 		this.#mobileQuery.addEventListener(
 			"change",
 			() =>
-				this.#view.layout?.refresh({ checkCollision: true, resetScroll: true }),
+				this.#view.layout?.refresh({ syncViewport: true, resetScroll: true }),
 			{ signal },
 		);
 	}

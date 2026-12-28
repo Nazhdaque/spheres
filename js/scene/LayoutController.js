@@ -1,5 +1,5 @@
 /* ==========================================================================
-   LAYOUT CONTROLLER — ГЕОМЕТРИЯ СЦЕНЫ, КОЛЛИЗИИ, ПЕРЕКРЫТИЯ И ПЕРСПЕКТИВА
+   LAYOUT CONTROLLER — ГЕОМЕТРИЯ СЦЕНЫ, ПЕРЕКРЫТИЯ И ПЕРСПЕКТИВА
    ========================================================================== */
 import LegendLayout from "./LegendLayout.js";
 
@@ -8,6 +8,7 @@ export default class LayoutController {
 	#legendEl;
 	#legendListEl;
 	#state;
+	#baseItems;
 	#layoutMeta;
 	#scale;
 	#lumen;
@@ -20,6 +21,7 @@ export default class LayoutController {
 		legendEl,
 		legendListEl,
 		state,
+		baseItems = [],
 		layoutMeta,
 		scale,
 		lumen,
@@ -31,6 +33,7 @@ export default class LayoutController {
 		this.#legendEl = legendEl;
 		this.#legendListEl = legendListEl;
 		this.#state = state;
+		this.#baseItems = baseItems;
 		this.#layoutMeta = layoutMeta;
 		this.#scale = scale;
 		this.#lumen = lumen;
@@ -48,63 +51,44 @@ export default class LayoutController {
 	}
 
 	/* ==========================================================================
-	   1. ПЕРЕСЧЁТ РАСКЛАДКИ И ДЕТЕКТОР КОЛЛИЗИЙ
+	   1. ПЕРЕСЧЁТ РАСКЛАДКИ И АДАПТИВНЫЙ РЕЖИМ
 	   ========================================================================== */
-	refresh({ checkCollision = false, resetScroll = false } = {}) {
+	refresh({ syncViewport = false, resetScroll = false } = {}) {
 		if (!this.#state || !this.#scale) return;
 
-		if (checkCollision) {
-			const mustUseMobile = this.shouldUseMobile();
-			if (mustUseMobile) {
-				this.#state.mobile = true;
-				this.#mobilePinned = false;
-			} else if (!this.#mobilePinned) {
-				this.#state.mobile = false;
-			}
+		const prevMobile = Boolean(this.#state.mobile);
+		if (syncViewport) {
+			this.#syncMobileMode();
 		}
 
-		const isMobile = Boolean(this.#state.mobile);
+		let isMobile = Boolean(this.#state.mobile);
 		document.body.toggleAttribute("data-mobile", isMobile);
+		this.#syncLegendLayout(isMobile !== prevMobile, isMobile);
 
 		if (
-			this.#state.legendMode === "block" &&
-			this.#legendListEl &&
-			!this.#legendEl?.hidden
+			this.#state.legendMode === "flex" &&
+			this.#legendEl &&
+			!this.#legendEl.hidden
 		) {
-			const count = this.#legendListEl.children.length;
-			const targetCols = isMobile
-				? LegendLayout.computeResponsiveCols({
-						count,
-						desiredCols: this.#layoutMeta.desiredCols,
-						widthVw: this.#state.legendWidth,
-						avgLen: this.#layoutMeta.avgLen,
-						zoom: this.#state.legendZoom,
-						isMobile: true,
-						userPinnedCols: this.#layoutMeta.userPinnedCols,
-					})
-				: this.#layoutMeta.desiredCols;
-
-			if (this.#state.legendCols !== targetCols) {
-				this.#state.legendCols = targetCols;
-				this.#legendListEl.style.setProperty("--col", String(targetCols));
-			}
-
-			if (!isMobile) {
-				const minWidth = LegendLayout.computeWidthForCols(
-					targetCols,
-					Math.max(this.#layoutMeta.avgLen, this.#layoutMeta.maxWordLen),
-					this.#state.legendZoom,
-				);
-				if (this.#state.legendWidth < minWidth) {
-					this.#state.legendWidth = minWidth;
-					this.#legendEl.style.setProperty("--width", String(minWidth));
-				}
+			const snapped = LegendLayout.snapFlexWidth(
+				this.#legendEl,
+				this.#legendListEl,
+				this.#state.legendWidth,
+			);
+			if (snapped !== this.#state.legendWidth) {
+				this.#state.legendWidth = snapped;
+				this.#legendEl.style.setProperty("--width", String(snapped));
 			}
 		}
 
-		if (!this.#legendEl?.hidden) {
-			LegendLayout.fitBounds(this.#legendEl);
+		if (syncViewport && !isMobile && this.#isLegendPushingSpheres()) {
+			isMobile = true;
+			this.#state.mobile = true;
+			this.#mobilePinned = false;
+			document.body.toggleAttribute("data-mobile", true);
+			this.#resetLegendToOptimal(true);
 		}
+
 		this.#scale.invalidateMetrics();
 		this.applyOverlap();
 		this.applyPerspective();
@@ -114,38 +98,78 @@ export default class LayoutController {
 		}
 	}
 
-	shouldUseMobile() {
-		if (this.#mobileQuery?.matches) return true;
-		if (!this.#legendEl || !this.#spheresEl || this.#legendEl.hidden) {
+	#syncMobileMode() {
+		if (this.#mobileQuery?.matches || this.#isLegendPushingSpheres()) {
+			this.#state.mobile = true;
+			this.#mobilePinned = false;
+		} else if (!this.#mobilePinned) {
+			this.#state.mobile = false;
+		}
+	}
+
+	#syncLegendLayout(modeChanged, isMobile) {
+		if (modeChanged) {
+			this.#resetLegendToOptimal(isMobile);
+			return;
+		}
+
+		if (
+			this.#state.legendMode !== "block" ||
+			!this.#legendListEl ||
+			this.#legendEl?.hidden
+		) {
+			return;
+		}
+
+		const count = this.#legendListEl.children.length;
+		const maxSafeCols = LegendLayout.computeMaxSafeCols(
+			count,
+			isMobile ? 96 : 88,
+			this.#layoutMeta.targetLen,
+			this.#state.legendZoom,
+		);
+		const desired = Math.min(
+			maxSafeCols,
+			Math.max(1, this.#layoutMeta.desiredCols || 1),
+		);
+		const targetCols = LegendLayout.resolveCols(desired, count);
+
+		if (this.#state.legendCols !== targetCols) {
+			this.#state.legendCols = targetCols;
+			this.#legendListEl.style.setProperty("--col", String(targetCols));
+		}
+	}
+
+	#isLegendPushingSpheres() {
+		if (!this.#legendEl || this.#legendEl.hidden || !this.#spheresEl) {
 			return false;
 		}
+		if (document.body.hasAttribute("data-mobile")) return false;
 
-		const wasMobile = document.body.hasAttribute("data-mobile");
-		const wasWide = document.body.hasAttribute("data-wide");
+		const vh = document.documentElement.clientHeight || window.innerHeight;
+		const legendH = this.#legendEl.getBoundingClientRect().height;
+		const spheresH = this.#spheresEl.getBoundingClientRect().height;
 
-		document.body.removeAttribute("data-mobile");
-		document.body.toggleAttribute("data-wide", Boolean(this.#state?.wide));
+		return legendH > Math.max(120, (vh - spheresH) * 0.5);
+	}
 
-		if (wasMobile && !this.#state?.wide) {
-			this.#scale?.applyOverlap(this.#state?.overlapRatio, {
-				wide: false,
-			});
-		}
+	#resetLegendToOptimal(isMobile) {
+		if (!this.#legendEl || !this.#legendListEl) return;
 
-		const legendRect = this.#legendEl.getBoundingClientRect();
-		const spheresRect = this.#spheresEl.getBoundingClientRect();
-		const gap = 16;
+		const optimal = LegendLayout.compute(this.#baseItems, {
+			legendZoom: this.#state.legendZoom,
+			isMobile,
+		});
 
-		const collides =
-			legendRect.left < spheresRect.right + gap &&
-			legendRect.right > spheresRect.left - gap &&
-			legendRect.top < spheresRect.bottom + gap &&
-			legendRect.bottom > spheresRect.top - gap;
+		this.#state.legendCols = optimal.cols;
+		this.#state.legendWidth = optimal.width;
+		this.#state.legendMode = optimal.mode;
+		this.#layoutMeta.targetLen = optimal.targetLen;
+		this.#layoutMeta.desiredCols = optimal.cols;
 
-		document.body.toggleAttribute("data-mobile", wasMobile);
-		document.body.toggleAttribute("data-wide", wasWide);
-
-		return collides;
+		this.#legendEl.style.setProperty("--width", String(optimal.width));
+		this.#legendListEl.style.setProperty("--col", String(optimal.cols));
+		this.#legendListEl.style.setProperty("--mode", optimal.mode);
 	}
 
 	/* ==========================================================================
@@ -178,7 +202,7 @@ export default class LayoutController {
 	}
 
 	toggleMobile() {
-		if (this.shouldUseMobile()) {
+		if (this.#mobileQuery?.matches) {
 			this.#state.mobile = true;
 			this.#mobilePinned = false;
 			return;
@@ -193,7 +217,11 @@ export default class LayoutController {
 	toggleLegend() {
 		if (!this.#legendEl) return;
 		this.#legendEl.hidden = !this.#legendEl.hidden;
-		this.refresh({ checkCollision: true });
+		if (!this.#legendEl.hidden) {
+			this.refresh({ syncViewport: true });
+		} else {
+			this.#lumen?.refresh();
+		}
 	}
 
 	startTitleEdit(defaultTitle, onSaved) {
@@ -206,7 +234,7 @@ export default class LayoutController {
 			(applied, saved) => {
 				this.#state.title = applied;
 				document.title = applied || defaultTitle;
-				this.refresh({ checkCollision: true });
+				this.refresh({ syncViewport: true });
 				if (saved) {
 					onSaved?.(applied);
 				}

@@ -65,8 +65,10 @@ body {
 	min-height: 100dvh;
 	padding: var(--edge-inset);
 	display: grid;
-	place-items: center;
-	overflow-x: auto;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
+	gap: 1.5rem;
+	overflow-x: clip;
 	overflow-y: clip;
 	font-family: Geologica;
 	color: var(--text-main);
@@ -131,7 +133,7 @@ body::after {
 	pointer-events: none;
 	opacity: 0.045;
 	mix-blend-mode: soft-light;
-	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://w3.org' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 	background-size: 160px 160px;
 }
 
@@ -171,19 +173,8 @@ body[data-mobile] {
 	overflow-x: clip;
 	overflow-y: auto;
 	grid-template-columns: minmax(0, 1fr);
-	grid-template-areas:
-		"spheres"
-		"legend";
-	grid-template-rows: minmax(0, 1fr) auto;
-	align-items: center;
-}
-
-body[data-mobile]:has(.logo:not([hidden])) {
-	grid-template-areas:
-		"logo"
-		"spheres"
-		"legend";
 	grid-template-rows: auto minmax(0, 1fr) auto;
+	align-items: center;
 }
 
 ul {
@@ -197,11 +188,12 @@ ul {
 .logo {
 	--logo-zoom: 1;
 
-	position: fixed;
-	inset: var(--edge-inset);
+	grid-row: 1;
+	grid-column: 1;
+	justify-self: start;
+	align-self: start;
 	width: auto;
 	height: auto;
-	place-self: var(--place, start);
 	max-width: calc(10em * var(--logo-zoom));
 	max-height: calc(4.5em * var(--logo-zoom));
 	object-fit: contain;
@@ -215,15 +207,18 @@ ul {
 	display: none;
 }
 
-body:not([data-mobile]):has(.legend[style*="--place: start start"]) .logo {
-	--place: start end;
+body:not([data-mobile]):has(
+		.legend:not([hidden])[style*="--place: start start"]
+	)
+	.logo {
+	grid-column: 3;
+	justify-self: end;
 }
 
 body[data-mobile] .logo {
-	grid-area: logo;
-	position: static;
-	inset: auto;
-	place-self: start;
+	grid-row: 1;
+	grid-column: 1;
+	justify-self: start;
 }
 
 .drop-overlay {

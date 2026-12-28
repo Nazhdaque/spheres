@@ -15,7 +15,47 @@ import { PALETTE_NAMES } from "../palettes.js";
 import LegendLayout from "../scene/LegendLayout.js";
 
 export default class ShortcutController {
-	/* --- 1.1. Приватные поля и ссылки на контроллеры --- */
+	/* --- 1.1. Статические таблицы горячих клавиш и приватные поля --- */
+	static #BASE_KEYS = Object.freeze({
+		ArrowRight: "spheres:spread",
+		ArrowLeft: "spheres:compact",
+		ArrowUp: "spheres:perspectiveUp",
+		ArrowDown: "spheres:perspectiveDown",
+		KeyR: "spheres:reverse",
+		KeyZ: "spheres:layer",
+		KeyO: "spheres:sort",
+		KeyS: "spheres:scale",
+		KeyL: "spheres:light",
+		KeyP: "spheres:palette",
+		KeyT: "spheres:tooltips",
+		KeyW: "spheres:wide",
+		KeyV: "spheres:mobile",
+		Backspace: "spheres:reset",
+	});
+
+	static #SHIFT_KEYS = Object.freeze({
+		KeyG: "legend:mode",
+		ArrowRight: "legend:expand",
+		ArrowLeft: "legend:shrink",
+		ArrowUp: "legend:zoomIn",
+		ArrowDown: "legend:zoomOut",
+		KeyC: "legend:place",
+		KeyT: "legend:title",
+		KeyL: "legend:toggle",
+		Backspace: "legend:reset",
+	});
+
+	static #ALT_KEYS = Object.freeze({
+		KeyT: "canvas:theme",
+		KeyL: "media:logoToggle",
+		ArrowRight: "media:logoZoomIn",
+		ArrowLeft: "media:logoZoomOut",
+		KeyB: "media:bgToggle",
+		ArrowUp: "media:bgBrightUp",
+		ArrowDown: "media:bgBrightDown",
+		Backspace: "media:reset",
+	});
+
 	#spheresEl;
 	#legendWrapperEl;
 	#legendListEl;
@@ -59,7 +99,6 @@ export default class ShortcutController {
 		onResetMedia,
 		onReset,
 		onHardReload,
-		onExportPng,
 	}) {
 		this.#spheresEl = spheresEl;
 		this.#legendWrapperEl = legendWrapperEl;
@@ -90,7 +129,6 @@ export default class ShortcutController {
 			onResetMedia,
 			onReset,
 			onHardReload,
-			onExportPng,
 		};
 
 		this.#actions = this.#buildActions();
@@ -135,6 +173,16 @@ export default class ShortcutController {
 		return next;
 	}
 
+	#stepPerspective(dir) {
+		const range = SETTING_RANGES.perspectiveAngle;
+		const bounds = this.#settings.layerOrder
+			? { ...range, min: 0 }
+			: { ...range, max: 0 };
+		const next = clampStep(this.#settings.perspectiveAngle, dir, bounds);
+		this.#settings.perspectiveAngle = next;
+		this.#callbacks.onPerspectiveChange?.(next);
+	}
+
 	#toggleFlag(key) {
 		const next = !this.#settings[key];
 		this.#settings[key] = next;
@@ -153,7 +201,21 @@ export default class ShortcutController {
 	   ========================================================================== */
 	#toggleLegendMode() {
 		const mode = this.#settings.legendMode === "flex" ? "block" : "flex";
+		const isMobile = document.body.hasAttribute("data-mobile");
+		const maxVw = isMobile ? 96 : 88;
+		let nextWidth = maxVw;
+
+		if (mode === "flex" && this.#legendWrapperEl) {
+			const vwPx = document.documentElement.clientWidth || 1440;
+			const rectWidth = this.#legendWrapperEl.getBoundingClientRect().width;
+			const measuredVw =
+				rectWidth > 0 ? Math.ceil((rectWidth / vwPx) * 100) : 52;
+			nextWidth = Math.min(maxVw, Math.max(24, measuredVw));
+		}
+
 		this.#settings.legendMode = mode;
+		this.#settings.legendWidth = nextWidth;
+		this.#legendWrapperEl?.style.setProperty("--width", String(nextWidth));
 		this.#legendListEl?.style.setProperty("--mode", mode);
 		this.#callbacks.onLegendLayoutChange?.();
 	}
@@ -164,120 +226,66 @@ export default class ShortcutController {
 		if (nextZoom === prevZoom) return;
 
 		this.#legendWrapperEl?.style.setProperty("--zoom", String(nextZoom));
-
-		if (this.#settings.legendMode === "block" && this.#settings.legendWidth) {
-			const scaled = Math.round(
-				(this.#settings.legendWidth * prevZoom) / nextZoom,
-			);
-			const clamped = Math.min(
-				SETTING_RANGES.legendWidth.max,
-				Math.max(SETTING_RANGES.legendWidth.min, scaled),
-			);
-			this.#settings.legendWidth = clamped;
-			this.#legendWrapperEl?.style.setProperty("--width", String(clamped));
-		}
-
-		this.#callbacks.onLegendLayoutChange?.();
-	}
-
-	#stepLegendCols(dir) {
-		if (!this.#legendListEl) return;
-
-		if (this.#settings.legendMode === "flex") {
-			this.#settings.legendMode = "block";
-			this.#legendListEl.style.setProperty("--mode", "block");
-		}
-
-		const count = this.#legendListEl.children.length;
-		if (count <= 1) return;
-
-		const isMobile = document.body.hasAttribute("data-mobile");
-		const maxViewportWidth = isMobile ? 96 : SETTING_RANGES.legendWidth.max;
-		const avgLen = this.#layoutMeta?.avgLen ?? 12;
-		const maxScreenCols = Math.min(
-			SETTING_RANGES.legendCols.max,
-			LegendLayout.computeMaxSafeCols(
-				count,
-				maxViewportWidth,
-				avgLen,
-				this.#settings.legendZoom,
-			),
-		);
-
-		const current = this.#settings.legendCols || 1;
-		const target = Math.min(maxScreenCols, Math.max(1, current + dir));
-		const resolved = LegendLayout.resolveNonEmptyCols(target, count);
-
-		if (resolved === current) return;
-
-		this.#settings.legendCols = resolved;
-		if (this.#layoutMeta) {
-			this.#layoutMeta.desiredCols = resolved;
-			this.#layoutMeta.userPinnedCols = true;
-		}
-		this.#legendListEl.style.setProperty("--col", String(resolved));
-
-		if (!isMobile) {
-			const fitWidth = LegendLayout.computeWidthForCols(
-				resolved,
-				avgLen,
-				this.#settings.legendZoom,
-			);
-			this.#settings.legendWidth = fitWidth;
-			this.#legendWrapperEl?.style.setProperty("--width", String(fitWidth));
-		}
-
 		this.#callbacks.onLegendLayoutChange?.();
 	}
 
 	#updateLegendWidth(dir) {
 		if (!this.#legendWrapperEl || !this.#legendListEl) return;
 
-		const prevSetting = this.#settings.legendWidth;
-		const prevWidthPx = this.#legendWrapperEl.offsetWidth;
-
 		if (this.#settings.legendMode === "flex") {
-			const nextFlexWidth = LegendLayout.computeNextWidth(
-				this.#legendWrapperEl,
-				this.#legendListEl,
-				prevSetting,
-				dir,
-			);
-			if (nextFlexWidth === prevSetting) return;
-
-			this.#settings.legendWidth = nextFlexWidth;
-			this.#legendWrapperEl.style.setProperty("--width", String(nextFlexWidth));
-			this.#callbacks.onLegendLayoutChange?.();
-			return;
+			this.#stepLegendFlexWidth(dir);
+		} else {
+			this.#stepLegendCols(dir);
 		}
+	}
 
-		const nextWidth = this.#stepValue("legendWidth", dir);
-		if (nextWidth === prevSetting) return;
+	#stepLegendFlexWidth(dir) {
+		const nextVw = LegendLayout.computeNextFlexWidth(
+			this.#legendWrapperEl,
+			this.#legendListEl,
+			dir,
+		);
+		if (nextVw === null || nextVw === this.#settings.legendWidth) return;
 
-		this.#legendWrapperEl.style.setProperty("--width", String(nextWidth));
+		this.#settings.legendWidth = nextVw;
+		this.#legendWrapperEl.style.setProperty("--width", String(nextVw));
 		this.#callbacks.onLegendLayoutChange?.();
+	}
 
-		const newWidthPx = this.#legendWrapperEl.offsetWidth;
+	#stepLegendCols(dir) {
+		const count = this.#legendListEl.children.length;
+		if (count <= 1) return;
 
-		if (dir > 0 && newWidthPx <= prevWidthPx) {
-			this.#settings.legendWidth = prevSetting;
-			this.#legendWrapperEl.style.setProperty("--width", String(prevSetting));
-			this.#callbacks.onLegendLayoutChange?.();
-			return;
-		}
+		const isMobile = document.body.hasAttribute("data-mobile");
+		const maxSafeCols = LegendLayout.computeMaxSafeCols(
+			count,
+			isMobile ? 96 : 88,
+			this.#layoutMeta?.targetLen ?? 18,
+			this.#settings.legendZoom,
+		);
+		const current = this.#settings.legendCols || 1;
+		const rawTarget = Math.min(maxSafeCols, Math.max(1, current + dir));
 
+		let resolved = current;
 		if (dir < 0) {
-			const items = Array.from(this.#legendListEl.children);
-			const isOverflowing = items.some(
-				li => li.scrollWidth > li.clientWidth + 1,
-			);
-
-			if (isOverflowing || newWidthPx >= prevWidthPx) {
-				this.#settings.legendWidth = prevSetting;
-				this.#legendWrapperEl.style.setProperty("--width", String(prevSetting));
-				this.#callbacks.onLegendLayoutChange?.();
+			resolved = LegendLayout.resolveCols(rawTarget, count);
+		} else if (rawTarget > current) {
+			for (let c = current + 1; c <= maxSafeCols; c++) {
+				if (LegendLayout.resolveCols(c, count) === c) {
+					resolved = c;
+					break;
+				}
 			}
 		}
+
+		if (resolved === current) return;
+
+		this.#settings.legendCols = resolved;
+		if (this.#layoutMeta) {
+			this.#layoutMeta.desiredCols = resolved;
+		}
+		this.#legendListEl.style.setProperty("--col", String(resolved));
+		this.#callbacks.onLegendLayoutChange?.();
 	}
 
 	#cycleLegendPlace() {
@@ -313,24 +321,8 @@ export default class ShortcutController {
 				}
 				this.#callbacks.onLayerChange?.(on);
 			},
-			"spheres:perspectiveUp": () => {
-				const range = SETTING_RANGES.perspectiveAngle;
-				const bounds = this.#settings.layerOrder
-					? { ...range, min: 0 }
-					: { ...range, max: 0 };
-				const next = clampStep(this.#settings.perspectiveAngle, 1, bounds);
-				this.#settings.perspectiveAngle = next;
-				this.#callbacks.onPerspectiveChange?.(next);
-			},
-			"spheres:perspectiveDown": () => {
-				const range = SETTING_RANGES.perspectiveAngle;
-				const bounds = this.#settings.layerOrder
-					? { ...range, min: 0 }
-					: { ...range, max: 0 };
-				const next = clampStep(this.#settings.perspectiveAngle, -1, bounds);
-				this.#settings.perspectiveAngle = next;
-				this.#callbacks.onPerspectiveChange?.(next);
-			},
+			"spheres:perspectiveUp": () => this.#stepPerspective(1),
+			"spheres:perspectiveDown": () => this.#stepPerspective(-1),
 			"spheres:sort": () => this.#callbacks.onSort?.(),
 			"spheres:scale": () => {
 				const next = this.#cycleValue("scale", SCALE_MODES);
@@ -362,8 +354,6 @@ export default class ShortcutController {
 
 			// Легенда
 			"legend:mode": () => this.#toggleLegendMode(),
-			"legend:colsUp": () => this.#stepLegendCols(1),
-			"legend:colsDown": () => this.#stepLegendCols(-1),
 			"legend:expand": () => {
 				const dir = this.#settings.legendPlace.endsWith("end") ? -1 : 1;
 				this.#updateLegendWidth(dir);
@@ -395,7 +385,6 @@ export default class ShortcutController {
 			},
 			"canvas:clearPins": () => this.#callbacks.onClearPins?.(),
 			"canvas:resetAll": () => this.#callbacks.onReset?.(),
-			"canvas:exportPng": () => this.#callbacks.onExportPng?.(),
 		});
 	}
 
@@ -406,12 +395,6 @@ export default class ShortcutController {
 
 		if (isHardReload) {
 			this.#callbacks.onHardReload?.();
-			return;
-		}
-
-		if ((e.ctrlKey || e.metaKey) && e.code === "KeyS") {
-			e.preventDefault();
-			this.execute("canvas:exportPng");
 			return;
 		}
 
@@ -462,58 +445,8 @@ export default class ShortcutController {
 		if (shiftKey && altKey) {
 			return code === "Backspace" ? "canvas:resetAll" : null;
 		}
-
-		if (shiftKey) {
-			if (code === "Digit0") return "legend:mode";
-
-			const shiftMap = {
-				Equal: "legend:colsUp",
-				NumpadAdd: "legend:colsUp",
-				Minus: "legend:colsDown",
-				NumpadSubtract: "legend:colsDown",
-				ArrowRight: "legend:expand",
-				ArrowLeft: "legend:shrink",
-				ArrowUp: "legend:zoomIn",
-				ArrowDown: "legend:zoomOut",
-				KeyC: "legend:place",
-				KeyT: "legend:title",
-				KeyL: "legend:toggle",
-				Backspace: "legend:reset",
-			};
-			return shiftMap[code] ?? null;
-		}
-
-		if (altKey) {
-			const altMap = {
-				KeyT: "canvas:theme",
-				KeyL: "media:logoToggle",
-				ArrowRight: "media:logoZoomIn",
-				ArrowLeft: "media:logoZoomOut",
-				KeyB: "media:bgToggle",
-				ArrowUp: "media:bgBrightUp",
-				ArrowDown: "media:bgBrightDown",
-				Backspace: "media:reset",
-			};
-			return altMap[code] ?? null;
-		}
-
-		const baseMap = {
-			ArrowRight: "spheres:spread",
-			ArrowLeft: "spheres:compact",
-			ArrowUp: "spheres:perspectiveUp",
-			ArrowDown: "spheres:perspectiveDown",
-			KeyR: "spheres:reverse",
-			KeyZ: "spheres:layer",
-			KeyO: "spheres:sort",
-			KeyS: "spheres:scale",
-			KeyL: "spheres:light",
-			KeyP: "spheres:palette",
-			KeyT: "spheres:tooltips",
-			KeyW: "spheres:wide",
-			KeyV: "spheres:mobile",
-			KeyE: "canvas:exportPng",
-			Backspace: "spheres:reset",
-		};
-		return baseMap[code] ?? null;
+		if (shiftKey) return ShortcutController.#SHIFT_KEYS[code] ?? null;
+		if (altKey) return ShortcutController.#ALT_KEYS[code] ?? null;
+		return ShortcutController.#BASE_KEYS[code] ?? null;
 	}
 }

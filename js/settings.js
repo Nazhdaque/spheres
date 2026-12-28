@@ -118,7 +118,7 @@ export const SETTING_RANGES = Object.freeze({
 	overlapRatio: Object.freeze({ min: -1.5, max: 0.85, step: 0.05 }),
 	perspectiveAngle: Object.freeze({ min: -32, max: 32, step: 4 }),
 	legendCols: Object.freeze({ min: 1, max: 9, step: 1 }),
-	legendWidth: Object.freeze({ min: 18, max: 85, step: 5 }),
+	legendWidth: Object.freeze({ min: 14, max: 88, step: 2 }),
 	legendZoom: Object.freeze({ min: 0.6, max: 1.6, step: 0.1 }),
 });
 
@@ -153,7 +153,6 @@ export const settings = Object.freeze({
 	layerOrder: true,
 	wide: false,
 	mobile: null,
-	compact: true,
 	tooltips: true,
 	overlapRatio: 0.2,
 	perspectiveAngle: 0,
