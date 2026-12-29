@@ -221,6 +221,9 @@ export default class HelpModal {
 			"close",
 			() => {
 				this.#exitPeek();
+				if (document.activeElement instanceof HTMLElement) {
+					document.activeElement.blur();
+				}
 				this.#onClose?.();
 			},
 			{ signal },

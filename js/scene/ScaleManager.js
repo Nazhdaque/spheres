@@ -140,7 +140,9 @@ export default class ScaleManager {
 
 			const targetX = x0 * cosA * p;
 			const dxPx = targetX - x0;
-			const dyPx = -z * pitchFactor * p;
+			const radius = diameters[i] * 0.5;
+			const floorShift = -z * pitchFactor * p;
+			const dyPx = floorShift + (1 - p) * radius;
 			const depthZ = 0.14 + ((z - minZ) / zSpan) * 0.72;
 
 			const st = this.#spheres[i].style;

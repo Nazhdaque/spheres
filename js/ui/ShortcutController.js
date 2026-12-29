@@ -291,6 +291,7 @@ export default class ShortcutController {
 	#cycleLegendPlace() {
 		const next = this.#cycleValue("legendPlace", LEGEND_PLACES);
 		this.#legendWrapperEl?.style.setProperty("--place", next);
+		this.#callbacks.onLegendLayoutChange?.();
 	}
 
 	/* ==========================================================================

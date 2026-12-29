@@ -2,13 +2,33 @@ import DataParser, { ParseError } from "./DataParser.js";
 import UrlCodec from "./UrlCodec.js";
 
 export default class DataSource {
+	static #VIEW_KEYS = Object.freeze([
+		"theme",
+		"palette",
+		"light",
+		"scale",
+		"sort",
+		"reverse",
+		"layerOrder",
+		"overlapRatio",
+		"perspectiveAngle",
+		"wide",
+		"legendPlace",
+		"legendMode",
+		"legendZoom",
+	]);
+
 	#defaultUrl;
+	#baseSettings;
 	#rawTsv = "";
 	#title = "";
+	#viewMeta = {};
+	#isCustomData = false;
 	#fetchCtrl = null;
 
-	constructor(defaultUrl) {
+	constructor(defaultUrl, baseSettings = {}) {
 		this.#defaultUrl = defaultUrl;
+		this.#baseSettings = baseSettings;
 	}
 
 	abort() {
@@ -22,11 +42,18 @@ export default class DataSource {
 		try {
 			const fromUrl = await UrlCodec.decode(location.hash);
 			if (fromUrl) {
-				const { tsv, title } = this.#unpackPayload(fromUrl);
-				const parsed = DataParser.parseTSV(tsv);
+				const { tsv, title, view } = this.#unpackPayload(fromUrl);
+				const parsed = tsv
+					? DataParser.parseTSV(tsv)
+					: await this.#fetchDefaultParsed();
+
 				this.#rawTsv = tsv;
+				this.#isCustomData = Boolean(tsv);
 				this.#title = title;
+				this.#viewMeta = view;
+
 				if (title) parsed.meta.title = title;
+				Object.assign(parsed.meta, view);
 				return parsed;
 			}
 		} catch {
@@ -38,6 +65,15 @@ export default class DataSource {
 
 	async loadDefault() {
 		this.abort();
+		const parsed = await this.#fetchDefaultParsed();
+		this.#rawTsv = "";
+		this.#isCustomData = false;
+		this.#title = "";
+		this.#viewMeta = {};
+		return parsed;
+	}
+
+	async #fetchDefaultParsed() {
 		const ctrl = new AbortController();
 		this.#fetchCtrl = ctrl;
 
@@ -53,10 +89,7 @@ export default class DataSource {
 			}
 
 			const tsvText = await response.text();
-			const parsed = DataParser.parseTSV(tsvText);
-			this.#rawTsv = tsvText;
-			this.#title = "";
-			return parsed;
+			return DataParser.parseTSV(tsvText);
 		} finally {
 			if (this.#fetchCtrl === ctrl) {
 				this.#fetchCtrl = null;
@@ -68,12 +101,15 @@ export default class DataSource {
 		this.abort();
 		const parsed = DataParser.parseTSV(rawTsv);
 		this.#rawTsv = rawTsv;
+		this.#isCustomData = true;
 
 		if (preserveTitle && this.#title) {
 			parsed.meta.title = this.#title;
 		} else {
 			this.#title = "";
 		}
+
+		Object.assign(parsed.meta, this.#viewMeta);
 
 		if (syncUrl) {
 			await this.#pushHash();
@@ -83,28 +119,88 @@ export default class DataSource {
 	}
 
 	async updateTitleInUrl(newTitle) {
-		if (!this.#rawTsv) return;
 		this.#title = newTitle;
 		await this.#pushHash();
+	}
+
+	async updateViewInUrl(state) {
+		if (!state) return;
+		this.#viewMeta = this.#extractViewDelta(state);
+		await this.#pushHash();
+	}
+
+	clearViewInUrl() {
+		this.#viewMeta = {};
+	}
+
+	#extractViewDelta(state) {
+		const delta = {};
+		for (const key of DataSource.#VIEW_KEYS) {
+			if (!(key in state)) continue;
+			const val = state[key];
+			const baseVal = this.#baseSettings[key];
+			if (val !== baseVal && val !== undefined && val !== null) {
+				delta[key] = val;
+			}
+		}
+		return delta;
+	}
+
+	#sanitizeView(rawView) {
+		if (!rawView || typeof rawView !== "object") return {};
+		const clean = {};
+		for (const key of DataSource.#VIEW_KEYS) {
+			if (
+				key in rawView &&
+				rawView[key] !== undefined &&
+				rawView[key] !== null
+			) {
+				clean[key] = rawView[key];
+			}
+		}
+		return clean;
 	}
 
 	#unpackPayload(decoded) {
 		if (decoded.startsWith("{")) {
 			try {
 				const obj = JSON.parse(decoded);
-				if (typeof obj?.tsv === "string") {
-					return { tsv: obj.tsv, title: obj.title ?? "" };
+				if (obj && typeof obj === "object") {
+					return {
+						tsv: typeof obj.tsv === "string" ? obj.tsv : "",
+						title: typeof obj.title === "string" ? obj.title : "",
+						view: this.#sanitizeView(obj.v),
+					};
 				}
 			} catch {}
 		}
-		return { tsv: decoded, title: "" };
+		return { tsv: decoded, title: "", view: {} };
 	}
 
 	async #pushHash() {
 		try {
-			const payload = this.#title
-				? JSON.stringify({ tsv: this.#rawTsv, title: this.#title })
-				: this.#rawTsv;
+			const hasView = Object.keys(this.#viewMeta).length > 0;
+			const hasTitle = Boolean(this.#title);
+			const tsv = this.#isCustomData ? this.#rawTsv : "";
+
+			if (!tsv && !hasTitle && !hasView) {
+				if (location.hash) {
+					history.replaceState(null, "", location.pathname + location.search);
+				}
+				return;
+			}
+
+			let payload;
+			if (!hasTitle && !hasView) {
+				payload = tsv;
+			} else {
+				const box = {};
+				if (tsv) box.tsv = tsv;
+				if (hasTitle) box.title = this.#title;
+				if (hasView) box.v = this.#viewMeta;
+				payload = JSON.stringify(box);
+			}
+
 			const hash = await UrlCodec.encode(payload);
 			const nextUrl = hash ?? location.pathname + location.search;
 			history.replaceState(null, "", nextUrl);

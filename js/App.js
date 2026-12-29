@@ -56,6 +56,7 @@ class App {
 	#baseItems = [];
 
 	#appAbortCtrl = null;
+	#urlSyncTimer = null;
 	#mountGen = 0;
 	#mobilePinned = false;
 	#mobileQuery = window.matchMedia("(width <= 992px)");
@@ -66,7 +67,7 @@ class App {
 
 		this.#rootEl = root;
 		this.#baseSettings = cfg;
-		this.#dataSource = new DataSource(cfg.dataUrl);
+		this.#dataSource = new DataSource(cfg.dataUrl, cfg);
 	}
 
 	async init() {
@@ -104,6 +105,8 @@ class App {
 
 	destroy() {
 		this.#mountGen += 1;
+		clearTimeout(this.#urlSyncTimer);
+		this.#urlSyncTimer = null;
 		this.#dataSource.abort();
 		this.#appAbortCtrl?.abort();
 		this.#appAbortCtrl = null;
@@ -296,7 +299,9 @@ class App {
 		});
 
 		if (this.#state.palette !== this.#baseSettings.palette) {
-			presenter.applyPalette(this.#state.palette, { useCustomColors: true });
+			presenter.applyPalette(this.#state.palette, {
+				useCustomColors: this.#state.palette === "custom",
+			});
 		}
 
 		this.#view = {
@@ -318,21 +323,45 @@ class App {
 				layoutMeta: this.#layoutMeta,
 				helpModal: this.#helpModal,
 				media: this.#media,
-				onReverse: () => presenter.reorderSpheres(),
-				onLayerChange: () => layout.applyPerspective(),
-				onSort: () => presenter.cycleSort(),
+				onReverse: () => {
+					presenter.reorderSpheres();
+					this.#scheduleUrlSync();
+				},
+				onLayerChange: () => {
+					layout.applyPerspective();
+					this.#scheduleUrlSync();
+				},
+				onSort: () => {
+					presenter.cycleSort();
+					this.#scheduleUrlSync();
+				},
 				onLightChange: light => {
 					lumen.refresh();
 					this.#showToast(LIGHT_TOASTS, light);
+					this.#scheduleUrlSync();
 				},
 				onPaletteChange: palette => {
 					presenter.applyPalette(palette);
 					this.#showToast(PALETTE_TOASTS, palette);
+					this.#scheduleUrlSync();
 				},
-				onThemeChange: theme => this.#applyTheme(theme, { toast: true }),
-				onOverlapChange: desired => layout.applyOverlap(desired),
-				onPerspectiveChange: angle => layout.applyPerspective(angle),
-				onToggleWide: () => layout.applyOverlap(),
+				onThemeChange: theme => {
+					this.#applyTheme(theme, { toast: true });
+					this.#scheduleUrlSync();
+				},
+				onOverlapChange: desired => {
+					const applied = layout.applyOverlap(desired);
+					this.#scheduleUrlSync();
+					return applied;
+				},
+				onPerspectiveChange: angle => {
+					layout.applyPerspective(angle);
+					this.#scheduleUrlSync();
+				},
+				onToggleWide: () => {
+					layout.applyOverlap();
+					this.#scheduleUrlSync();
+				},
 				onToggleMobile: () => layout.toggleMobile(),
 				onToggleLegend: () => layout.toggleLegend(),
 				onToggleTooltips: enabled => this.#tooltip?.setEnabled(enabled),
@@ -340,15 +369,24 @@ class App {
 					layout.startTitleEdit(this.#defaultTitle, applied =>
 						this.#dataSource.updateTitleInUrl(applied),
 					),
-				onLegendLayoutChange: () => layout.refresh(),
+				onLegendLayoutChange: () => {
+					layout.refresh();
+					this.#scheduleUrlSync();
+				},
 				onClearPins: () => presenter.clearAllPins(),
 				onSkipIntro: () => {
 					if (!lumen.isIntroActive) return false;
 					this.#view.intro?.cancel();
 					return true;
 				},
-				onResetSpheres: () => this.#resetSpheres(),
-				onResetLegend: () => this.#resetLegend(),
+				onResetSpheres: () => {
+					this.#resetSpheres();
+					this.#scheduleUrlSync();
+				},
+				onResetLegend: () => {
+					this.#resetLegend();
+					this.#scheduleUrlSync();
+				},
 				onResetMedia: () => this.#media?.resetAdjustments(),
 				onReset: () => this.#resetAll(),
 				onHardReload: () => this.#prepareHardReload(),
@@ -462,6 +500,8 @@ class App {
 	}
 
 	async #resetAll() {
+		clearTimeout(this.#urlSyncTimer);
+		this.#dataSource.clearViewInUrl();
 		this.#media?.reset();
 		this.#applyTheme(this.#baseSettings.theme);
 		this.#tooltip?.setEnabled(this.#baseSettings.tooltips);
@@ -475,12 +515,22 @@ class App {
 		this.#resetSpheres();
 		this.#resetLegend();
 		this.#view.presenter?.clearAllPins();
+		this.#scheduleUrlSync();
 
 		if (this.#state?.theme !== "quartz") {
 			nextPaint(() => {
 				this.#view.intro?.play();
 			});
 		}
+	}
+
+	#scheduleUrlSync() {
+		clearTimeout(this.#urlSyncTimer);
+		this.#urlSyncTimer = setTimeout(() => {
+			if (this.#state) {
+				this.#dataSource.updateViewInUrl(this.#state);
+			}
+		}, 250);
 	}
 
 	#prepareHardReload() {
