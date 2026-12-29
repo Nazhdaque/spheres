@@ -24,6 +24,7 @@ import TooltipController from "./ui/TooltipController.js";
 import HelpModal from "./ui/HelpModal.js";
 import ShortcutController from "./ui/ShortcutController.js";
 import { SpheresNavigation, LegendNavigation } from "./ui/FocusNavigator.js";
+import LegendDrag from "./ui/LegendDrag.js";
 
 class App {
 	#rootEl;
@@ -51,6 +52,7 @@ class App {
 		layout: null,
 		spheresNav: null,
 		legendNav: null,
+		legendDrag: null,
 		shortcuts: null,
 	};
 	#baseItems = [];
@@ -131,6 +133,7 @@ class App {
 		this.#view.lumen?.destroy();
 		this.#view.spheresNav?.destroy();
 		this.#view.legendNav?.destroy();
+		this.#view.legendDrag?.destroy();
 		this.#view.shortcuts?.destroy();
 		this.#view = {
 			scale: null,
@@ -140,6 +143,7 @@ class App {
 			layout: null,
 			spheresNav: null,
 			legendNav: null,
+			legendDrag: null,
 			shortcuts: null,
 		};
 		this.#baseItems = [];
@@ -312,6 +316,17 @@ class App {
 			layout,
 			spheresNav,
 			legendNav,
+			legendDrag: new LegendDrag({
+				rootEl: this.#rootEl,
+				legendEl: this.#dom.legend,
+				settings: this.#state,
+				canPlaceInSlot: (ghostEl, place) =>
+					layout.canPlaceGhostInSlot(ghostEl, place),
+				onPlaceCommit: place => {
+					layout.setLegendPlace(place);
+					this.#scheduleUrlSync();
+				},
+			}),
 			shortcuts: new ShortcutController({
 				spheresEl: this.#dom.spheres,
 				legendWrapperEl: this.#dom.legend,

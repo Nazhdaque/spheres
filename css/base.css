@@ -214,7 +214,10 @@ ul {
 	display: none;
 }
 
-body:has(.legend:not([hidden])[style*="--place: start start"]) .logo {
+body:has(
+		.legend:not([hidden]):not(.legend-ghost)[style*="--place: start start"]
+	)
+	.logo {
 	grid-column: 3;
 	justify-self: end;
 }

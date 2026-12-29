@@ -170,6 +170,45 @@ export default class LayoutController {
 		this.#legendListEl.style.setProperty("--mode", optimal.mode);
 	}
 
+	setLegendPlace(place) {
+		if (!this.#state || !this.#legendEl) return;
+
+		const prevPlace = this.#state.legendPlace;
+		this.#setLegendPlace(place);
+
+		if (place === "end center" && this.#state.legendMode === "block") {
+			this.#state.legendWidth = 96;
+			this.#legendEl.style.setProperty("--width", "96");
+		} else if (
+			prevPlace === "end center" &&
+			this.#state.legendMode === "block"
+		) {
+			this.#state.legendWidth = 88;
+			this.#legendEl.style.setProperty("--width", "88");
+		}
+
+		this.refresh();
+	}
+
+	canPlaceGhostInSlot(ghostEl, place) {
+		if (!ghostEl || !this.#spheresEl) return true;
+		if (place === "end center") return true;
+		if (this.#mobileQuery?.matches) return false;
+
+		const vh = document.documentElement.clientHeight || window.innerHeight;
+		const bodyStyle = getComputedStyle(document.body);
+		const padY =
+			(parseFloat(bodyStyle.paddingTop) || 0) +
+			(parseFloat(bodyStyle.paddingBottom) || 0);
+		const rowGap = parseFloat(bodyStyle.rowGap) || 24;
+
+		const ghostH = ghostEl.getBoundingClientRect().height;
+		const spheresH = this.#spheresEl.getBoundingClientRect().height;
+		const freeSlotH = (vh - padY - rowGap * 2 - spheresH) * 0.5;
+
+		return ghostH <= Math.max(96, freeSlotH);
+	}
+
 	/* ==========================================================================
 	   2. ПЕРЕКРЫТИЯ, ПЕРСПЕКТИВА И СКРОЛЛ СФЕР
 	   ========================================================================== */

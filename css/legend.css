@@ -197,3 +197,57 @@ body[data-theme="quartz"] .legend h1::after {
 		0 0 0 var(--focus-ring-offset) var(--ring-gap-color),
 		0 0 0 calc(var(--focus-ring-offset) + var(--focus-ring-width)) var(--accent);
 }
+
+/* ==========================================================================
+   4. ПЕРЕТАСКИВАНИЕ ЛЕГЕНДЫ И МАГНИТНЫЙ ПРИЗРАК (DRAG & DROP)
+   ========================================================================== */
+.legend {
+	cursor: grab;
+	touch-action: none;
+}
+
+.legend h1,
+.legend ul,
+.legend li {
+	cursor: auto;
+}
+
+@media (width <= 992px), (pointer: coarse) {
+	.legend {
+		cursor: auto;
+		touch-action: auto;
+	}
+}
+
+.legend.is-dragging {
+	position: fixed;
+	top: 0;
+	left: 0;
+	right: auto;
+	bottom: auto;
+	margin: 0;
+	z-index: 1200;
+	opacity: 1;
+	cursor: grabbing;
+	user-select: none;
+	pointer-events: none;
+	transform: translate3d(var(--drag-x, 0px), var(--drag-y, 0px), 0) scale(1.02);
+	transition: none;
+}
+
+.legend.is-settling {
+	transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.legend-ghost {
+	opacity: 0.3;
+	pointer-events: none;
+	user-select: none;
+	z-index: 990;
+	filter: saturate(0.85);
+	transition: opacity 0.16s ease;
+}
+
+.legend-ghost.is-hidden {
+	opacity: 0;
+}
