@@ -173,14 +173,15 @@ body[data-intro] .logo {
 	pointer-events: none;
 }
 
-body[data-mobile] {
-	padding: var(--edge-inset);
-	gap: 1.5rem;
-	overflow-x: clip;
+body:has(.legend:not([hidden])[style*="--place: end center"]) {
 	overflow-y: auto;
-	grid-template-columns: minmax(0, 1fr);
-	grid-template-rows: auto minmax(0, 1fr) auto;
-	align-items: center;
+	grid-template-rows:
+		minmax(
+			0,
+			calc(50dvh - var(--edge-inset) - 1.5rem - var(--spheres-h, 14rem) * 0.5)
+		)
+		auto
+		minmax(0, 1fr);
 }
 
 ul {
@@ -213,18 +214,9 @@ ul {
 	display: none;
 }
 
-body:not([data-mobile]):has(
-		.legend:not([hidden])[style*="--place: start start"]
-	)
-	.logo {
+body:has(.legend:not([hidden])[style*="--place: start start"]) .logo {
 	grid-column: 3;
 	justify-self: end;
-}
-
-body[data-mobile] .logo {
-	grid-row: 1;
-	grid-column: 1;
-	justify-self: start;
 }
 
 .drop-overlay {
@@ -256,12 +248,24 @@ body[data-mobile] .logo {
 }
 
 @media (width <= 768px) {
-	body[data-mobile] {
-		padding: 1.25rem;
+	body {
+		--edge-inset: 1.25rem;
 		gap: 1.25rem;
 	}
 
-	body[data-mobile] .logo {
+	body:has(.legend:not([hidden])[style*="--place: end center"]) {
+		grid-template-rows:
+			minmax(
+				0,
+				calc(
+					50dvh - var(--edge-inset) - 1.25rem - var(--spheres-h, 11rem) * 0.5
+				)
+			)
+			auto
+			minmax(0, 1fr);
+	}
+
+	.logo {
 		max-width: calc(8em * var(--logo-zoom));
 		max-height: calc(3.5em * var(--logo-zoom));
 	}

@@ -14,7 +14,6 @@ export default class LayoutController {
 	#lumen;
 	#titleEditor;
 	#mobileQuery;
-	#mobilePinned = false;
 
 	constructor({
 		spheresEl,
@@ -27,7 +26,6 @@ export default class LayoutController {
 		lumen,
 		titleEditor,
 		mobileQuery,
-		mobilePinned = false,
 	}) {
 		this.#spheresEl = spheresEl;
 		this.#legendEl = legendEl;
@@ -39,15 +37,10 @@ export default class LayoutController {
 		this.#lumen = lumen;
 		this.#titleEditor = titleEditor;
 		this.#mobileQuery = mobileQuery;
-		this.#mobilePinned = mobilePinned;
 	}
 
-	get mobilePinned() {
-		return this.#mobilePinned;
-	}
-
-	set mobilePinned(val) {
-		this.#mobilePinned = Boolean(val);
+	get isBottomCenter() {
+		return this.#state?.legendPlace === "end center";
 	}
 
 	/* ==========================================================================
@@ -56,14 +49,15 @@ export default class LayoutController {
 	refresh({ syncViewport = false, resetScroll = false } = {}) {
 		if (!this.#state || !this.#scale) return;
 
-		const prevMobile = Boolean(this.#state.mobile);
-		if (syncViewport) {
-			this.#syncMobileMode();
-		}
+		this.#syncSpheresHeightVar();
 
-		let isMobile = Boolean(this.#state.mobile);
-		document.body.toggleAttribute("data-mobile", isMobile);
-		this.#syncLegendLayout(isMobile !== prevMobile, isMobile);
+		const wasBottomCenter = this.isBottomCenter;
+		if (syncViewport && this.#mobileQuery?.matches && !wasBottomCenter) {
+			this.#setLegendPlace("end center");
+			this.#resetLegendToOptimal(true);
+		} else {
+			this.#syncLegendLayout(this.isBottomCenter);
+		}
 
 		if (
 			this.#state.legendMode === "flex" &&
@@ -81,14 +75,12 @@ export default class LayoutController {
 			}
 		}
 
-		if (syncViewport && !isMobile && this.isLegendOverflowing()) {
-			isMobile = true;
-			this.#state.mobile = true;
-			this.#mobilePinned = false;
-			document.body.toggleAttribute("data-mobile", true);
+		if (syncViewport && !this.isBottomCenter && this.isLegendOverflowing()) {
+			this.#setLegendPlace("end center");
 			this.#resetLegendToOptimal(true);
 		}
 
+		this.#syncSpheresHeightVar();
 		this.#scale.invalidateMetrics();
 		this.applyOverlap();
 		this.applyPerspective();
@@ -102,6 +94,7 @@ export default class LayoutController {
 		if (!this.#legendEl || this.#legendEl.hidden || !this.#spheresEl) {
 			return false;
 		}
+		if (this.isBottomCenter) return false;
 
 		const vh = document.documentElement.clientHeight || window.innerHeight;
 		const bodyStyle = getComputedStyle(document.body);
@@ -117,21 +110,20 @@ export default class LayoutController {
 		return legendH > Math.max(96, freeSlotH);
 	}
 
-	#syncMobileMode() {
-		if (this.#mobileQuery?.matches || this.isLegendOverflowing()) {
-			this.#state.mobile = true;
-			this.#mobilePinned = false;
-		} else if (!this.#mobilePinned) {
-			this.#state.mobile = false;
+	#setLegendPlace(place) {
+		this.#state.legendPlace = place;
+		this.#legendEl?.style.setProperty("--place", place);
+	}
+
+	#syncSpheresHeightVar() {
+		if (!this.#spheresEl) return;
+		const h = this.#spheresEl.getBoundingClientRect().height;
+		if (h > 0) {
+			document.body.style.setProperty("--spheres-h", `${Math.round(h)}px`);
 		}
 	}
 
-	#syncLegendLayout(modeChanged, isMobile) {
-		if (modeChanged) {
-			this.#resetLegendToOptimal(isMobile);
-			return;
-		}
-
+	#syncLegendLayout(isBottomCenter) {
 		if (
 			this.#state.legendMode !== "block" ||
 			!this.#legendListEl ||
@@ -143,7 +135,7 @@ export default class LayoutController {
 		const count = this.#legendListEl.children.length;
 		const maxSafeCols = LegendLayout.computeMaxSafeCols(
 			count,
-			isMobile ? 96 : 88,
+			isBottomCenter ? 96 : 88,
 			this.#layoutMeta.targetLen,
 			this.#state.legendZoom,
 		);
@@ -159,12 +151,12 @@ export default class LayoutController {
 		}
 	}
 
-	#resetLegendToOptimal(isMobile) {
+	#resetLegendToOptimal(isBottomCenter) {
 		if (!this.#legendEl || !this.#legendListEl) return;
 
 		const optimal = LegendLayout.compute(this.#baseItems, {
 			legendZoom: this.#state.legendZoom,
-			isMobile,
+			isMobile: isBottomCenter,
 		});
 
 		this.#state.legendCols = optimal.cols;
@@ -184,7 +176,7 @@ export default class LayoutController {
 	applyOverlap(desired = this.#state?.overlapRatio) {
 		if (!this.#scale || !this.#state) return desired;
 
-		const isWide = Boolean(this.#state.wide || this.#state.mobile);
+		const isWide = Boolean(this.#state.wide || this.#mobileQuery?.matches);
 		document.body.toggleAttribute("data-wide", isWide);
 
 		return this.#scale.applyOverlap(desired, { wide: isWide });
@@ -193,7 +185,7 @@ export default class LayoutController {
 	applyPerspective(angle = this.#state?.perspectiveAngle ?? 0) {
 		if (!this.#scale || !this.#state) return;
 
-		const resolved = this.#state.mobile ? 0 : angle;
+		const resolved = this.#mobileQuery?.matches ? 0 : angle;
 		this.#scale.applyPerspective(resolved);
 		this.#lumen?.refresh();
 	}
@@ -205,16 +197,6 @@ export default class LayoutController {
 		requestAnimationFrame(() => {
 			container.scrollLeft = 0;
 		});
-	}
-
-	toggleMobile() {
-		if (this.#mobileQuery?.matches) {
-			this.#state.mobile = true;
-			this.#mobilePinned = false;
-			return;
-		}
-		this.#mobilePinned = true;
-		this.refresh({ resetScroll: true });
 	}
 
 	/* ==========================================================================

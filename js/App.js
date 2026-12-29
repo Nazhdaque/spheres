@@ -58,7 +58,6 @@ class App {
 	#appAbortCtrl = null;
 	#urlSyncTimer = null;
 	#mountGen = 0;
-	#mobilePinned = false;
 	#mobileQuery = window.matchMedia("(width <= 992px)");
 
 	constructor(selector, cfg) {
@@ -126,9 +125,6 @@ class App {
 	}
 
 	#teardownView() {
-		if (this.#view.layout) {
-			this.#mobilePinned = this.#view.layout.mobilePinned;
-		}
 		this.#titleEditor.cancel();
 		this.#tooltip?.hide();
 		this.#view.intro?.destroy();
@@ -208,10 +204,12 @@ class App {
 
 		this.#teardownView();
 
-		const explicitMobile =
-			parsed.meta.mobile ??
-			(this.#mobilePinned ? prev?.mobile : this.#baseSettings.mobile);
-		this.#mobilePinned = explicitMobile !== null;
+		const initialPlace =
+			parsed.meta.legendPlace ??
+			prev?.legendPlace ??
+			(this.#mobileQuery.matches
+				? "end center"
+				: this.#baseSettings.legendPlace);
 
 		this.#state = {
 			...this.#baseSettings,
@@ -230,8 +228,8 @@ class App {
 				legendZoom: prev.legendZoom,
 			}),
 			...parsed.meta,
+			legendPlace: initialPlace,
 			tooltips: this.#tooltip?.enabled ?? this.#baseSettings.tooltips,
-			mobile: Boolean(explicitMobile ?? this.#mobileQuery.matches),
 		};
 
 		this.#applyTheme(this.#state.theme);
@@ -282,7 +280,6 @@ class App {
 			lumen,
 			titleEditor: this.#titleEditor,
 			mobileQuery: this.#mobileQuery,
-			mobilePinned: this.#mobilePinned,
 		});
 
 		const presenter = new SpherePresenter({
@@ -362,7 +359,6 @@ class App {
 					layout.applyOverlap();
 					this.#scheduleUrlSync();
 				},
-				onToggleMobile: () => layout.toggleMobile(),
 				onToggleLegend: () => layout.toggleLegend(),
 				onToggleTooltips: enabled => this.#tooltip?.setEnabled(enabled),
 				onEditTitle: () =>
@@ -373,8 +369,7 @@ class App {
 					layout.refresh();
 					this.#scheduleUrlSync();
 				},
-				canCommitLegendLayout: () =>
-					this.#state?.mobile ? true : !layout.isLegendOverflowing(),
+				canCommitLegendLayout: () => !layout.isLegendOverflowing(),
 				onClearPins: () => presenter.clearAllPins(),
 				onSkipIntro: () => {
 					if (!lumen.isIntroActive) return false;
@@ -476,21 +471,24 @@ class App {
 
 		this.#dom.legend.hidden = false;
 
+		const isMobileViewport = this.#mobileQuery.matches;
+		const defaultPlace = isMobileViewport
+			? "end center"
+			: this.#baseSettings.legendPlace;
+
 		const layout = LegendLayout.compute(this.#baseItems, {
 			legendZoom: this.#baseSettings.legendZoom,
+			isMobile: isMobileViewport,
 		});
 
 		Object.assign(this.#state, {
-			legendPlace: this.#baseSettings.legendPlace,
+			legendPlace: defaultPlace,
 			legendZoom: this.#baseSettings.legendZoom,
 		});
 		this.#applyLegendLayoutState(layout);
 
 		this.#dom.legend.style.setProperty("--width", String(layout.width));
-		this.#dom.legend.style.setProperty(
-			"--place",
-			this.#baseSettings.legendPlace,
-		);
+		this.#dom.legend.style.setProperty("--place", defaultPlace);
 		this.#dom.legend.style.setProperty(
 			"--zoom",
 			String(this.#baseSettings.legendZoom),
@@ -498,7 +496,7 @@ class App {
 		this.#dom.legendList.style.setProperty("--col", String(layout.cols));
 		this.#dom.legendList.style.setProperty("--mode", layout.mode);
 
-		this.#view.layout?.refresh();
+		this.#view.layout?.refresh({ syncViewport: true });
 	}
 
 	async #resetAll() {
@@ -509,10 +507,6 @@ class App {
 		this.#tooltip?.setEnabled(this.#baseSettings.tooltips);
 		if (this.#state) {
 			this.#state.wide = this.#baseSettings.wide;
-			this.#mobilePinned = false;
-			if (this.#view.layout) {
-				this.#view.layout.mobilePinned = false;
-			}
 		}
 		this.#resetSpheres();
 		this.#resetLegend();

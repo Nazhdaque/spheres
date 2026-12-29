@@ -28,10 +28,12 @@
  */
 
 export const LEGEND_PLACES = Object.freeze([
-	"start start",
 	"start end",
 	"end end",
+	"end center",
 	"end start",
+	"start start",
+	"start center",
 ]);
 
 export const LEGEND_MODES = Object.freeze(["block", "flex"]);
@@ -152,7 +154,6 @@ export const settings = Object.freeze({
 	reverse: true,
 	layerOrder: true,
 	wide: false,
-	mobile: null,
 	tooltips: true,
 	overlapRatio: 0.2,
 	perspectiveAngle: 0,

@@ -29,7 +29,6 @@ export default class ShortcutController {
 		KeyP: "spheres:palette",
 		KeyT: "spheres:tooltips",
 		KeyW: "spheres:wide",
-		KeyV: "spheres:mobile",
 		KeyF: "canvas:fullscreen",
 		Backspace: "spheres:reset",
 	});
@@ -88,11 +87,11 @@ export default class ShortcutController {
 		onThemeChange,
 		onOverlapChange,
 		onToggleWide,
-		onToggleMobile,
 		onToggleLegend,
 		onToggleTooltips,
 		onEditTitle,
 		onLegendLayoutChange,
+		canCommitLegendLayout,
 		onClearPins,
 		onSkipIntro,
 		onResetSpheres,
@@ -100,7 +99,6 @@ export default class ShortcutController {
 		onResetMedia,
 		onReset,
 		onHardReload,
-		canCommitLegendLayout,
 	}) {
 		this.#spheresEl = spheresEl;
 		this.#legendWrapperEl = legendWrapperEl;
@@ -119,11 +117,11 @@ export default class ShortcutController {
 			onThemeChange,
 			onOverlapChange,
 			onToggleWide,
-			onToggleMobile,
 			onToggleLegend,
 			onToggleTooltips,
 			onEditTitle,
 			onLegendLayoutChange,
+			canCommitLegendLayout,
 			onClearPins,
 			onSkipIntro,
 			onResetSpheres,
@@ -131,7 +129,6 @@ export default class ShortcutController {
 			onResetMedia,
 			onReset,
 			onHardReload,
-			canCommitLegendLayout,
 		};
 
 		this.#actions = this.#buildActions();
@@ -206,12 +203,15 @@ export default class ShortcutController {
 		return this.#callbacks.canCommitLegendLayout?.() ?? true;
 	}
 
+	#isBottomCenter() {
+		return this.#settings.legendPlace === "end center";
+	}
+
 	#toggleLegendMode() {
 		const prevMode = this.#settings.legendMode;
 		const prevWidth = this.#settings.legendWidth;
 		const mode = prevMode === "flex" ? "block" : "flex";
-		const isMobile = document.body.hasAttribute("data-mobile");
-		const maxVw = isMobile ? 96 : 88;
+		const maxVw = this.#isBottomCenter() ? 96 : 88;
 		let nextWidth = maxVw;
 
 		if (mode === "flex" && this.#legendWrapperEl) {
@@ -289,10 +289,9 @@ export default class ShortcutController {
 		const count = this.#legendListEl.children.length;
 		if (count <= 1) return;
 
-		const isMobile = document.body.hasAttribute("data-mobile");
 		const maxSafeCols = LegendLayout.computeMaxSafeCols(
 			count,
-			isMobile ? 96 : 88,
+			this.#isBottomCenter() ? 96 : 88,
 			this.#layoutMeta?.targetLen ?? 18,
 			this.#settings.legendZoom,
 		);
@@ -329,8 +328,30 @@ export default class ShortcutController {
 	}
 
 	#cycleLegendPlace() {
+		const prevPlace = this.#settings.legendPlace;
 		const next = this.#cycleValue("legendPlace", LEGEND_PLACES);
 		this.#legendWrapperEl?.style.setProperty("--place", next);
+
+		if (next === "end center" && this.#settings.legendMode === "block") {
+			this.#settings.legendWidth = 96;
+			this.#legendWrapperEl?.style.setProperty("--width", "96");
+		} else if (
+			prevPlace === "end center" &&
+			this.#settings.legendMode === "block"
+		) {
+			this.#settings.legendWidth = 88;
+			this.#legendWrapperEl?.style.setProperty("--width", "88");
+		}
+
+		if (next !== "end center" && !this.#canCommitLegend()) {
+			this.#settings.legendPlace = "end center";
+			this.#legendWrapperEl?.style.setProperty("--place", "end center");
+			if (this.#settings.legendMode === "block") {
+				this.#settings.legendWidth = 96;
+				this.#legendWrapperEl?.style.setProperty("--width", "96");
+			}
+		}
+
 		this.#callbacks.onLegendLayoutChange?.();
 	}
 

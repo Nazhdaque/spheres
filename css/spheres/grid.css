@@ -27,8 +27,7 @@
 	margin-inline-start: 0;
 }
 
-body[data-wide] .spheres,
-body[data-mobile] .spheres {
+body[data-wide] .spheres {
 	justify-content: safe center;
 	min-width: 0;
 	width: calc(100% + var(--edge-inset));
@@ -41,10 +40,13 @@ body[data-mobile] .spheres {
 }
 
 @media (width <= 768px) {
-	body[data-mobile] .spheres {
+	.spheres {
 		--min-screen-size: 2;
 		--max-screen-size: 9;
 		--font-scale-max: 0.14rem;
+	}
+
+	body[data-wide] .spheres {
 		width: calc(100% + 1.25rem);
 		margin-inline: 0 -1.25rem;
 		padding-block: 2.5rem 1.5rem;

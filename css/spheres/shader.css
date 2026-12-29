@@ -384,13 +384,15 @@ body[data-theme="amethyst"] .spheres[data-light="cool"] {
 	opacity: 0.9;
 }
 
-body[data-mobile] .spheres > * {
-	--hover-size: clamp(
-		5.4,
-		calc(var(--size) * 1.14),
-		calc(var(--max-screen-size) * 1.04)
-	);
-	--jump-height: calc(
-		-0.65rem - max(0, calc(var(--max-screen-size) - var(--size))) * 0.11rem
-	);
+@media (width <= 768px) {
+	.spheres > * {
+		--hover-size: clamp(
+			5.4,
+			calc(var(--size) * 1.14),
+			calc(var(--max-screen-size) * 1.04)
+		);
+		--jump-height: calc(
+			-0.65rem - max(0, calc(var(--max-screen-size) - var(--size))) * 0.11rem
+		);
+	}
 }

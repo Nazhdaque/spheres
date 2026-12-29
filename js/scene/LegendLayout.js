@@ -198,7 +198,8 @@ export default class LegendLayout {
 		const items = Array.from(legendList.children);
 		if (items.length <= 1) return null;
 
-		const isMobile = document.body.hasAttribute("data-mobile");
+		const isCenter =
+			legendWrapper.style.getPropertyValue("--place").trim() === "end center";
 		const style = getComputedStyle(legendWrapper);
 		const zoom = parseFloat(style.zoom) || 1;
 		const chromeX =
@@ -221,7 +222,7 @@ export default class LegendLayout {
 			vwPx:
 				document.documentElement.clientWidth || this.#CONFIG.defaultViewportPx,
 			minVw: this.#CONFIG.minWidthVw,
-			maxVw: this.#maxWidthVw(isMobile),
+			maxVw: this.#maxWidthVw(isCenter),
 		};
 	}
 

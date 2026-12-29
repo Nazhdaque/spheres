@@ -14,7 +14,7 @@
 	align-self: start;
 	width: fit-content;
 	height: fit-content;
-	max-width: min(100%, calc(var(--width, 100) * 1vw));
+	max-width: min(100%, calc(var(--width, 88) * 1vw));
 	z-index: 999;
 	padding: 1.33em;
 	aspect-ratio: auto;
@@ -25,21 +25,37 @@
 	zoom: var(--zoom, 1);
 }
 
-body:not([data-mobile]) .legend[style*="--place: start start"] {
+.legend[style*="--place: start start"] {
 	grid-row: 1;
 	grid-column: 1 / 3;
 	justify-self: start;
 	align-self: start;
 }
 
-body:not([data-mobile]) .legend[style*="--place: end end"] {
+.legend[style*="--place: start center"] {
+	grid-row: 1;
+	grid-column: 2;
+	justify-self: center;
+	align-self: start;
+}
+
+.legend[style*="--place: end end"] {
 	grid-row: 3;
 	grid-column: 1 / -1;
 	justify-self: end;
 	align-self: end;
 }
 
-body:not([data-mobile]) .legend[style*="--place: end start"] {
+.legend[style*="--place: end center"] {
+	grid-row: 3;
+	grid-column: 1 / -1;
+	justify-self: center;
+	align-self: end;
+	margin-top: 2.5rem;
+	max-width: min(100%, calc(var(--width, 96) * 1vw));
+}
+
+.legend[style*="--place: end start"] {
 	grid-row: 3;
 	grid-column: 1 / -1;
 	justify-self: start;
@@ -57,17 +73,6 @@ body[data-theme="quartz"] .legend {
 
 body[data-theme="quartz"] .legend li.is-pinned {
 	color: oklch(from var(--c-main) calc(l * 0.56) calc(c * 1.05) h);
-}
-
-body[data-mobile] .legend {
-	--surface-blur: 18px;
-
-	grid-row: 3;
-	grid-column: 1;
-	justify-self: center;
-	align-self: end;
-	width: fit-content;
-	max-width: min(100%, calc(var(--width, 96) * 1vw));
 }
 
 /* ==========================================================================

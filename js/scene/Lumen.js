@@ -131,6 +131,16 @@ export default class Lumen {
 			{ passive: true, signal },
 		);
 
+		window.addEventListener(
+			"scroll",
+			() => {
+				this.#geomCache = new WeakMap();
+				this.#legendRect = null;
+				this.#apply(this.#current);
+			},
+			{ passive: true, signal },
+		);
+
 		const wakeEvents = ["pointerover", "pointerout", "transitionrun"];
 		for (const evt of wakeEvents) {
 			this.#container?.addEventListener(evt, () => this.#keepAlive(480), {
