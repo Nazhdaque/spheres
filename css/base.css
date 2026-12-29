@@ -29,6 +29,12 @@
 	initial-value: oklch(0.12 0.02 280);
 }
 
+@property --ao-opacity {
+	syntax: "<number>";
+	inherits: false;
+	initial-value: 0.6;
+}
+
 * {
 	margin: 0;
 	padding: 0;

@@ -39,7 +39,8 @@
 		width 0.4s cubic-bezier(0.25, 1, 0.5, 1),
 		margin-inline-start 0.4s cubic-bezier(0.25, 1, 0.5, 1),
 		transform 0.36s cubic-bezier(0.25, 1, 0.5, 1),
-		opacity 0.26s ease;
+		opacity 0.26s ease,
+		--ao-opacity 0.32s ease;
 }
 
 .spheres > *:hover,
@@ -56,16 +57,17 @@
 		)
 		scale(var(--scale-factor), var(--scale-factor));
 	text-shadow:
-		0 calc(1px / var(--active-scale))
-			max(1.1px, calc(1.8px / var(--active-scale))) oklch(0 0 0 / 0.52),
-		calc(var(--text-shadow-x) / var(--active-scale))
-			calc(var(--text-shadow-y) / var(--active-scale))
-			max(1.5px, var(--text-shadow-blur)) oklch(0 0 0 / 0.42);
+		0 calc(1.2px / var(--active-scale))
+			max(1.2px, calc(2.2px / var(--active-scale))) oklch(0 0 0 / 0.52),
+		calc((var(--text-shadow-x) * 1.15) / var(--active-scale))
+			calc((var(--text-shadow-y) * 1.15) / var(--active-scale))
+			max(1.8px, calc(var(--text-shadow-blur) * 1.15)) oklch(0 0 0 / 0.42);
 	transition:
 		width 0.4s cubic-bezier(0.25, 1, 0.5, 1),
 		margin-inline-start 0.4s cubic-bezier(0.25, 1, 0.5, 1),
 		transform 0.42s cubic-bezier(0.22, 1.08, 0.36, 1),
-		opacity 0.24s ease;
+		opacity 0.24s ease,
+		--ao-opacity 0.26s ease;
 }
 
 /* --- 5.4. Оптическое просветление только реально перекрывающей сферы --- */

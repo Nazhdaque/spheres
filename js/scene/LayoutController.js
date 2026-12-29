@@ -81,7 +81,7 @@ export default class LayoutController {
 			}
 		}
 
-		if (syncViewport && !isMobile && this.#isLegendPushingSpheres()) {
+		if (syncViewport && !isMobile && this.isLegendOverflowing()) {
 			isMobile = true;
 			this.#state.mobile = true;
 			this.#mobilePinned = false;
@@ -98,8 +98,27 @@ export default class LayoutController {
 		}
 	}
 
+	isLegendOverflowing() {
+		if (!this.#legendEl || this.#legendEl.hidden || !this.#spheresEl) {
+			return false;
+		}
+
+		const vh = document.documentElement.clientHeight || window.innerHeight;
+		const bodyStyle = getComputedStyle(document.body);
+		const padY =
+			(parseFloat(bodyStyle.paddingTop) || 0) +
+			(parseFloat(bodyStyle.paddingBottom) || 0);
+		const rowGap = parseFloat(bodyStyle.rowGap) || 24;
+
+		const legendH = this.#legendEl.getBoundingClientRect().height;
+		const spheresH = this.#spheresEl.getBoundingClientRect().height;
+		const freeSlotH = (vh - padY - rowGap * 2 - spheresH) * 0.5;
+
+		return legendH > Math.max(96, freeSlotH);
+	}
+
 	#syncMobileMode() {
-		if (this.#mobileQuery?.matches || this.#isLegendPushingSpheres()) {
+		if (this.#mobileQuery?.matches || this.isLegendOverflowing()) {
 			this.#state.mobile = true;
 			this.#mobilePinned = false;
 		} else if (!this.#mobilePinned) {
@@ -138,19 +157,6 @@ export default class LayoutController {
 			this.#state.legendCols = targetCols;
 			this.#legendListEl.style.setProperty("--col", String(targetCols));
 		}
-	}
-
-	#isLegendPushingSpheres() {
-		if (!this.#legendEl || this.#legendEl.hidden || !this.#spheresEl) {
-			return false;
-		}
-		if (document.body.hasAttribute("data-mobile")) return false;
-
-		const vh = document.documentElement.clientHeight || window.innerHeight;
-		const legendH = this.#legendEl.getBoundingClientRect().height;
-		const spheresH = this.#spheresEl.getBoundingClientRect().height;
-
-		return legendH > Math.max(120, (vh - spheresH) * 0.5);
 	}
 
 	#resetLegendToOptimal(isMobile) {

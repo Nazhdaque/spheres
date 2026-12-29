@@ -373,6 +373,8 @@ class App {
 					layout.refresh();
 					this.#scheduleUrlSync();
 				},
+				canCommitLegendLayout: () =>
+					this.#state?.mobile ? true : !layout.isLegendOverflowing(),
 				onClearPins: () => presenter.clearAllPins(),
 				onSkipIntro: () => {
 					if (!lumen.isIntroActive) return false;

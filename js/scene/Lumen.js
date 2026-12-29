@@ -356,7 +356,7 @@ export default class Lumen {
 		const { measured, total } = this.#measureSpheres();
 		const backAmount = Math.max(0, (y - 0.78) / 0.21);
 		const backStr = backAmount.toFixed(3);
-		const lampZ = 1 - y * 0.65;
+		const lampZ = this.#clamp((1 - z) * 0.6 + backAmount * 0.75, 0, 1.35);
 
 		const sceneSnapshot = new Array(measured.length);
 		for (let idx = 0; idx < measured.length; idx++) {
@@ -364,23 +364,26 @@ export default class Lumen {
 			const { el, rect, groundX, groundY, groundZ } = m;
 			const cx = groundX;
 			const cy = rect.top + rect.height * 0.5;
-			const zOffset = groundZ - 0.5;
+			const depthDeltaZ = lampZ - groundZ;
 
 			const deltaX = (lampX - cx) / vw;
-			const deltaY = (cy - lampY) / vh - zOffset * 0.48;
-			const floorDeltaY = (groundY - lampY) / vh - zOffset * 0.62;
+			const deltaY = (cy - lampY) / vh + depthDeltaZ * 0.26;
+			const floorDeltaY = (groundY - lampY) / vh + depthDeltaZ * 0.52;
 
 			const lx = this.#clamp(0.5 + deltaX * 1.18, -0.18, 1.18);
 			const ly = this.#clamp(
-				0.5 + deltaY * 0.94 + backAmount * 0.22 + zOffset * 0.24,
+				0.5 + deltaY * 0.94 + backAmount * 0.18,
 				0.22,
 				1.18,
 			);
-			const floorLy = this.#clamp(0.5 + floorDeltaY * 1.08, 0.24, 1.36);
+			const floorLy = this.#clamp(
+				0.5 + floorDeltaY * 1.04 + backAmount * 0.42,
+				0.24,
+				1.38,
+			);
 
-			const dz3d = (groundZ - lampZ) * 0.85;
-			const dist3d = Math.hypot(lx - 0.5, ly - 0.5, dz3d);
-			const lz = this.#clamp(1.08 - dist3d * 0.72, 0.32, 1.0);
+			const dist3d = Math.hypot(lx - 0.5, ly - 0.5, depthDeltaZ * 0.72);
+			const lz = this.#clamp(1.08 - dist3d * 0.54, 0.46, 1.0);
 
 			const lxStr = lx.toFixed(3);
 			const lyStr = ly.toFixed(3);

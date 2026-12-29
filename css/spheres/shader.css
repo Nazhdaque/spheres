@@ -199,7 +199,7 @@ body[data-theme="amethyst"] .spheres[data-light="cool"] {
 	--c-lit-surface: color-mix(
 		in oklch,
 		var(--c-dark-calculated),
-		var(--c-tinted-main) calc(22% + 78% * var(--effective-specular))
+		var(--c-tinted-main) calc(34% + 66% * var(--effective-specular))
 	);
 	--c-light-calculated: color-mix(
 		in oklch,

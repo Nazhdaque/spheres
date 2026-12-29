@@ -117,6 +117,7 @@ export default class ShadowCanvas {
 			const rayX = (0.5 - light.x) * 2.8;
 			const rayY = (light.y - 0.5) * 1.8;
 			const floorLightY = light.floorY ?? light.y;
+			const backAmount = light.back ?? globalLight?.back ?? 0;
 
 			const frontness = 1 - groundZ;
 			const planeOffset = (frontness - 0.5) * 2.5;
@@ -134,7 +135,8 @@ export default class ShadowCanvas {
 				localLight && (isFocusTarget || isPinned || liftPx > 1.5),
 			);
 			const floorY = (groundY ?? rect.bottom) + planeOffset;
-			const liftFactor = Math.min(1, (liftPx ?? 0) / 42);
+			const liftAmount = liftPx ?? 0;
+			const liftFactor = Math.min(1, liftAmount / 42);
 			const radius =
 				baseRadius + (currentRadius - baseRadius) * (1 - liftFactor * 0.35);
 
@@ -149,11 +151,14 @@ export default class ShadowCanvas {
 				currentRadius,
 				isFocusTarget,
 				isRaised,
+				liftPx: liftAmount,
 				liftFactor,
 				specular: 1,
 				lightX: light.x,
 				lightY: light.y,
+				lightZ: light.z ?? globalLight?.z ?? 0.65,
 				floorLightY,
+				backAmount,
 				rayX,
 				rayY,
 				parsedColor: this.#getParsedColor(el),
@@ -246,45 +251,69 @@ export default class ShadowCanvas {
 				continue;
 			}
 
+			const backFactor = Math.min(1, target.backAmount ?? 0);
+			const litEdgeX =
+				target.baseCenterX +
+				(target.lightX - 0.5) * target.currentRadius * 0.72;
 			let minSpecular = 1;
+
 			for (let j = 0; j < items.length; j++) {
 				if (i === j) continue;
 				const blocker = items[j];
-				if (blocker.currentRadius < target.currentRadius * 0.95) continue;
+				if (blocker.currentRadius < target.currentRadius * 0.55) continue;
 
 				const isBlockerBehind = blocker.zRank < target.zRank;
-				const zExposure = isBlockerBehind
-					? Math.max(0, Math.min(0.45, (Math.abs(target.rayX) - 0.85) * 0.45))
-					: 1;
+				const sideExposure = Math.max(
+					0,
+					Math.min(0.45, (Math.abs(target.rayX) - 0.85) * 0.45),
+				);
+				const frontLightExposure = isBlockerBehind ? sideExposure : 1;
+				const backLightExposure = isBlockerBehind ? 1 : sideExposure;
+				const zExposure =
+					frontLightExposure * (1 - backFactor) +
+					backLightExposure * backFactor;
 
 				if (zExposure <= 0.02) continue;
 
 				const shadowCenterX =
-					blocker.baseCenterX + blocker.rayX * blocker.currentRadius * 0.85;
+					blocker.baseCenterX + blocker.rayX * blocker.currentRadius * 0.58;
 				const shadowCenterY =
-					blocker.currentCenterY + blocker.rayY * blocker.currentRadius * 0.65;
-				const dist = Math.hypot(
+					blocker.currentCenterY + blocker.rayY * blocker.currentRadius * 0.5;
+
+				const distCenter = Math.hypot(
 					target.baseCenterX - shadowCenterX,
 					target.currentCenterY - shadowCenterY,
 				);
+				const distLitEdge = Math.hypot(
+					litEdgeX - shadowCenterX,
+					target.currentCenterY - shadowCenterY,
+				);
+				const dist = Math.min(distCenter, distLitEdge * 1.15);
 
-				const heightAttenuation = 1 - blocker.liftFactor * 0.35;
+				const radiusRatio = Math.min(
+					1,
+					blocker.currentRadius / Math.max(1, target.currentRadius),
+				);
+				const areaCoverage = radiusRatio * radiusRatio;
+				const liftDamp = 1 - blocker.liftFactor * 0.35;
+				const maxOcclusion = liftDamp * areaCoverage;
+
 				const umbra =
-					(blocker.currentRadius + target.currentRadius * 0.35) *
-					0.85 *
-					heightAttenuation;
+					(blocker.currentRadius + target.currentRadius * 0.2) *
+					0.78 *
+					liftDamp;
 				const penumbra =
-					(blocker.currentRadius + target.currentRadius * 0.65) *
-					1.35 *
-					heightAttenuation;
+					(blocker.currentRadius + target.currentRadius * 0.62) *
+					1.28 *
+					liftDamp;
 
 				let rawOcclusion = 0;
 				if (dist <= umbra) {
-					rawOcclusion = heightAttenuation;
+					rawOcclusion = maxOcclusion;
 				} else if (dist < penumbra) {
 					const t = (dist - umbra) / (penumbra - umbra);
 					const smooth = t * t * (3 - 2 * t);
-					rawOcclusion = heightAttenuation * (1 - smooth);
+					rawOcclusion = maxOcclusion * (1 - smooth);
 				}
 
 				const factor = 1 - rawOcclusion * zExposure;
@@ -496,6 +525,7 @@ export default class ShadowCanvas {
 			liftFactor,
 			specular = 1,
 			lightX,
+			lightZ = 0.65,
 			floorLightY,
 			parsedColor,
 		} = item;
@@ -506,24 +536,25 @@ export default class ShadowCanvas {
 		const liftDrop = liftFactor * Math.min(28, radius * 0.45);
 		const perspSquash = 1 - groundZ * 0.22;
 
-		/* --- Смещение отражения в сторону освещённой полусферы (противофаза тени) --- */
 		const lightSideX = (lightX - 0.5) * 2.0;
+		const sideAbs = Math.min(1, Math.abs(lightSideX));
 		const frontLightFactor = Math.max(
 			0.06,
 			Math.min(1.25, (0.98 - floorLightY) * 2.1),
 		);
 
-		const rx = radius * (0.78 + liftFactor * 0.26);
+		const rx = radius * (0.76 - sideAbs * 0.24 + liftFactor * 0.22);
 		const ry =
 			radius *
-			(0.26 + frontLightFactor * 0.2 + liftFactor * 0.12) *
+			(0.24 + frontLightFactor * 0.18 + liftFactor * 0.1) *
 			perspSquash;
 
-		const cx = baseCenterX + lightSideX * radius * 0.36;
-		const cy = floorY + ry * (0.22 + frontLightFactor * 0.32) + liftDrop;
+		const cx = baseCenterX + lightSideX * radius * 0.22;
+		const cy = floorY + ry * (0.22 + frontLightFactor * 0.3) + liftDrop;
 
-		const lightBoost = 0.3 + 0.7 * (specular ?? 1);
-		const baseAlpha = isLightTheme ? 0.14 : 0.32;
+		const proximityBoost = Math.pow(Math.max(0, Math.min(1, lightZ)), 1.5);
+		const lightBoost = Math.pow(Math.max(0, specular), 1.35) * proximityBoost;
+		const baseAlpha = isLightTheme ? 0.18 : 0.38;
 		const alpha =
 			baseAlpha *
 			(0.45 + 0.55 * sizeScale) *
@@ -539,8 +570,7 @@ export default class ShadowCanvas {
 		ctx.translate(cx, cy);
 		ctx.scale(1, ry / Math.max(1, rx));
 
-		/* --- Градиент со смещённым ядром в сторону блика и температурой света --- */
-		const focalX = lightSideX * rx * 0.24;
+		const focalX = lightSideX * rx * 0.25;
 		const grad = ctx.createRadialGradient(
 			focalX,
 			-rx * 0.22,
@@ -592,6 +622,7 @@ export default class ShadowCanvas {
 			floorY,
 			radius,
 			groundZ = 0.5,
+			liftPx = 0,
 			liftFactor,
 			lightX,
 			lightZ = 0.65,
@@ -625,6 +656,9 @@ export default class ShadowCanvas {
 		const tipOffsetY =
 			depthDelta * radius * depthMult * (0.65 + 0.35 * sizeScale) * depthScale;
 
+		const liftShiftX = liftPx * rayX * 0.52;
+		const liftShiftY = liftPx * depthDelta * 0.44;
+
 		const softboxSpread = 1.18 - lightZ * 0.28;
 		const spreadMult = (1 + liftFactor * 0.65) * softboxSpread;
 
@@ -647,8 +681,8 @@ export default class ShadowCanvas {
 			const t = (s - 0.7) / steps;
 			const posT = Math.pow(Math.max(0, t), 1.35);
 
-			const cx = baseCenterX + tipOffsetX * posT;
-			const cy = floorY - radius * 0.015 + tipOffsetY * posT;
+			const cx = baseCenterX + liftShiftX + tipOffsetX * posT;
+			const cy = floorY - radius * 0.015 + liftShiftY + tipOffsetY * posT;
 
 			const umbraTightness = s <= 2 ? 1 - umbraWeight * 0.18 : 1;
 			const rx =

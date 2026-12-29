@@ -30,6 +30,7 @@ export default class ShortcutController {
 		KeyT: "spheres:tooltips",
 		KeyW: "spheres:wide",
 		KeyV: "spheres:mobile",
+		KeyF: "canvas:fullscreen",
 		Backspace: "spheres:reset",
 	});
 
@@ -99,6 +100,7 @@ export default class ShortcutController {
 		onResetMedia,
 		onReset,
 		onHardReload,
+		canCommitLegendLayout,
 	}) {
 		this.#spheresEl = spheresEl;
 		this.#legendWrapperEl = legendWrapperEl;
@@ -129,6 +131,7 @@ export default class ShortcutController {
 			onResetMedia,
 			onReset,
 			onHardReload,
+			canCommitLegendLayout,
 		};
 
 		this.#actions = this.#buildActions();
@@ -199,8 +202,14 @@ export default class ShortcutController {
 	/* ==========================================================================
 	   3. УПРАВЛЕНИЕ РАСКЛАДКОЙ И РАЗМЕРАМИ ЛЕГЕНДЫ
 	   ========================================================================== */
+	#canCommitLegend() {
+		return this.#callbacks.canCommitLegendLayout?.() ?? true;
+	}
+
 	#toggleLegendMode() {
-		const mode = this.#settings.legendMode === "flex" ? "block" : "flex";
+		const prevMode = this.#settings.legendMode;
+		const prevWidth = this.#settings.legendWidth;
+		const mode = prevMode === "flex" ? "block" : "flex";
 		const isMobile = document.body.hasAttribute("data-mobile");
 		const maxVw = isMobile ? 96 : 88;
 		let nextWidth = maxVw;
@@ -217,6 +226,15 @@ export default class ShortcutController {
 		this.#settings.legendWidth = nextWidth;
 		this.#legendWrapperEl?.style.setProperty("--width", String(nextWidth));
 		this.#legendListEl?.style.setProperty("--mode", mode);
+
+		if (!this.#canCommitLegend()) {
+			this.#settings.legendMode = prevMode;
+			this.#settings.legendWidth = prevWidth;
+			this.#legendWrapperEl?.style.setProperty("--width", String(prevWidth));
+			this.#legendListEl?.style.setProperty("--mode", prevMode);
+			return;
+		}
+
 		this.#callbacks.onLegendLayoutChange?.();
 	}
 
@@ -226,6 +244,13 @@ export default class ShortcutController {
 		if (nextZoom === prevZoom) return;
 
 		this.#legendWrapperEl?.style.setProperty("--zoom", String(nextZoom));
+
+		if (dir > 0 && !this.#canCommitLegend()) {
+			this.#settings.legendZoom = prevZoom;
+			this.#legendWrapperEl?.style.setProperty("--zoom", String(prevZoom));
+			return;
+		}
+
 		this.#callbacks.onLegendLayoutChange?.();
 	}
 
@@ -240,15 +265,23 @@ export default class ShortcutController {
 	}
 
 	#stepLegendFlexWidth(dir) {
+		const prevVw = this.#settings.legendWidth;
 		const nextVw = LegendLayout.computeNextFlexWidth(
 			this.#legendWrapperEl,
 			this.#legendListEl,
 			dir,
 		);
-		if (nextVw === null || nextVw === this.#settings.legendWidth) return;
+		if (nextVw === null || nextVw === prevVw) return;
 
 		this.#settings.legendWidth = nextVw;
 		this.#legendWrapperEl.style.setProperty("--width", String(nextVw));
+
+		if (dir < 0 && !this.#canCommitLegend()) {
+			this.#settings.legendWidth = prevVw;
+			this.#legendWrapperEl.style.setProperty("--width", String(prevVw));
+			return;
+		}
+
 		this.#callbacks.onLegendLayoutChange?.();
 	}
 
@@ -281,10 +314,17 @@ export default class ShortcutController {
 		if (resolved === current) return;
 
 		this.#settings.legendCols = resolved;
+		this.#legendListEl.style.setProperty("--col", String(resolved));
+
+		if (dir < 0 && !this.#canCommitLegend()) {
+			this.#settings.legendCols = current;
+			this.#legendListEl.style.setProperty("--col", String(current));
+			return;
+		}
+
 		if (this.#layoutMeta) {
 			this.#layoutMeta.desiredCols = resolved;
 		}
-		this.#legendListEl.style.setProperty("--col", String(resolved));
 		this.#callbacks.onLegendLayoutChange?.();
 	}
 
@@ -383,6 +423,14 @@ export default class ShortcutController {
 			"canvas:theme": () => {
 				const next = this.#cycleValue("theme", THEME_MODES);
 				this.#callbacks.onThemeChange?.(next);
+			},
+			"canvas:fullscreen": () => {
+				if (!document.fullscreenEnabled) return;
+				if (document.fullscreenElement) {
+					document.exitFullscreen().catch(() => {});
+				} else {
+					document.documentElement.requestFullscreen().catch(() => {});
+				}
 			},
 			"canvas:clearPins": () => this.#callbacks.onClearPins?.(),
 			"canvas:resetAll": () => this.#callbacks.onReset?.(),

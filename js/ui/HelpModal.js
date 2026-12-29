@@ -10,6 +10,7 @@ export default class HelpModal {
 	static #CLOSING_ACTIONS = new Set([
 		"help:close",
 		"legend:title",
+		"canvas:fullscreen",
 		"canvas:resetAll",
 	]);
 
