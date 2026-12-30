@@ -251,3 +251,7 @@ body[data-theme="quartz"] .legend h1::after {
 .legend-ghost.is-hidden {
 	opacity: 0;
 }
+
+body[data-dragging-spheres] .legend {
+	pointer-events: none;
+}

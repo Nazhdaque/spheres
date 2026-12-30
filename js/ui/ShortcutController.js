@@ -133,9 +133,7 @@ export default class ShortcutController {
 
 		this.#actions = this.#buildActions();
 
-		window.addEventListener("keydown", e => this.#handleKeyDown(e), {
-			signal: this.#abortCtrl.signal,
-		});
+		this.#bindInputEvents();
 	}
 
 	destroy() {
@@ -408,10 +406,6 @@ export default class ShortcutController {
 				const wide = this.#toggleFlag("wide");
 				this.#callbacks.onToggleWide?.(wide);
 			},
-			"spheres:mobile": () => {
-				const mobile = this.#toggleFlag("mobile");
-				this.#callbacks.onToggleMobile?.(mobile);
-			},
 			"spheres:reset": () => this.#callbacks.onResetSpheres?.(),
 
 			// Легенда
@@ -456,6 +450,38 @@ export default class ShortcutController {
 			"canvas:clearPins": () => this.#callbacks.onClearPins?.(),
 			"canvas:resetAll": () => this.#callbacks.onReset?.(),
 		});
+	}
+
+	#bindInputEvents() {
+		const { signal } = this.#abortCtrl;
+
+		window.addEventListener("keydown", e => this.#handleKeyDown(e), { signal });
+		window.addEventListener("wheel", e => this.#handleWheel(e), {
+			passive: false,
+			signal,
+		});
+	}
+
+	#canHandleWheel(target) {
+		if (!this.#spheresEl) return false;
+		if (this.#helpModal?.isOpen || this.#isIntroLocked()) return false;
+		if (isTypingTarget(target)) return false;
+		if (document.body.hasAttribute("data-dragging-legend")) return false;
+		return true;
+	}
+
+	#handleWheel(e) {
+		if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+		if (!this.#canHandleWheel(e.target)) return;
+
+		const hasPageScroll =
+			document.documentElement.scrollHeight >
+			document.documentElement.clientHeight + 2;
+		if (hasPageScroll) return;
+
+		if (Math.abs(e.deltaY) < 4) return;
+		e.preventDefault();
+		this.execute(e.deltaY < 0 ? "spheres:spread" : "spheres:compact");
 	}
 
 	#handleKeyDown(e) {

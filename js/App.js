@@ -25,6 +25,7 @@ import HelpModal from "./ui/HelpModal.js";
 import ShortcutController from "./ui/ShortcutController.js";
 import { SpheresNavigation, LegendNavigation } from "./ui/FocusNavigator.js";
 import LegendDrag from "./ui/LegendDrag.js";
+import SpheresDrag from "./ui/SpheresDrag.js";
 
 class App {
 	#rootEl;
@@ -53,6 +54,7 @@ class App {
 		spheresNav: null,
 		legendNav: null,
 		legendDrag: null,
+		spheresDrag: null,
 		shortcuts: null,
 	};
 	#baseItems = [];
@@ -134,6 +136,7 @@ class App {
 		this.#view.spheresNav?.destroy();
 		this.#view.legendNav?.destroy();
 		this.#view.legendDrag?.destroy();
+		this.#view.spheresDrag?.destroy();
 		this.#view.shortcuts?.destroy();
 		this.#view = {
 			scale: null,
@@ -144,6 +147,7 @@ class App {
 			spheresNav: null,
 			legendNav: null,
 			legendDrag: null,
+			spheresDrag: null,
 			shortcuts: null,
 		};
 		this.#baseItems = [];
@@ -327,6 +331,12 @@ class App {
 					this.#scheduleUrlSync();
 				},
 			}),
+			spheresDrag: new SpheresDrag({
+				spheresEl: this.#dom.spheres,
+				settings: this.#state,
+				helpModal: this.#helpModal,
+				onAction: actionId => this.#view.shortcuts?.execute(actionId),
+			}),
 			shortcuts: new ShortcutController({
 				spheresEl: this.#dom.spheres,
 				legendWrapperEl: this.#dom.legend,
@@ -354,6 +364,7 @@ class App {
 				},
 				onPaletteChange: palette => {
 					presenter.applyPalette(palette);
+					lumen.refresh();
 					this.#showToast(PALETTE_TOASTS, palette);
 					this.#scheduleUrlSync();
 				},
