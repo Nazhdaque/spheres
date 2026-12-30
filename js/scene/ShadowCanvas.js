@@ -495,21 +495,40 @@ export default class ShadowCanvas {
 
 			ctx.restore();
 
-			ctx.save();
-			ctx.globalCompositeOperation = "destination-out";
+			let hasFrontOverlap = false;
 			for (let j = i + 1; j < sorted.length; j++) {
 				const front = sorted[j];
-				ctx.beginPath();
-				ctx.arc(
-					front.baseCenterX,
-					front.currentCenterY,
-					front.currentRadius,
-					0,
-					Math.PI * 2,
-				);
-				ctx.fill();
+				const dx = front.baseCenterX - receiver.baseCenterX;
+				const dy = front.currentCenterY - receiver.currentCenterY;
+				const sumR = receiver.currentRadius + front.currentRadius;
+				if (dx * dx + dy * dy < sumR * sumR) {
+					hasFrontOverlap = true;
+					break;
+				}
 			}
-			ctx.restore();
+
+			if (hasFrontOverlap) {
+				ctx.save();
+				ctx.globalCompositeOperation = "destination-out";
+				for (let j = i + 1; j < sorted.length; j++) {
+					const front = sorted[j];
+					const dx = front.baseCenterX - receiver.baseCenterX;
+					const dy = front.currentCenterY - receiver.currentCenterY;
+					const sumR = receiver.currentRadius + front.currentRadius;
+					if (dx * dx + dy * dy >= sumR * sumR) continue;
+
+					ctx.beginPath();
+					ctx.arc(
+						front.baseCenterX,
+						front.currentCenterY,
+						front.currentRadius,
+						0,
+						Math.PI * 2,
+					);
+					ctx.fill();
+				}
+				ctx.restore();
+			}
 		}
 	}
 
@@ -622,6 +641,7 @@ export default class ShadowCanvas {
 			floorY,
 			radius,
 			groundZ = 0.5,
+			isRaised = false,
 			liftPx = 0,
 			liftFactor,
 			lightX,
@@ -662,8 +682,9 @@ export default class ShadowCanvas {
 		const softboxSpread = 1.18 - lightZ * 0.28;
 		const spreadMult = (1 + liftFactor * 0.65) * softboxSpread;
 
-		/* --- 5.2. Единый 8-шаговый конус Umbra -> Penumbra вдоль луча --- */
-		const steps = 8;
+		/* --- 5.2. Единый конус Umbra -> Penumbra вдоль луча --- */
+		const steps =
+			isRaised || liftFactor > 0.05 ? 8 : radius < 18 ? 5 : radius < 32 ? 6 : 8;
 		const basePlumeAlpha = isLightTheme ? 0.46 : 0.72;
 		const plumeAlpha =
 			basePlumeAlpha *
@@ -757,8 +778,14 @@ export default class ShadowCanvas {
 		if (parsed.chroma === null) {
 			return `rgba(24, 24, 36, ${alpha.toFixed(3)})`;
 		}
-		const c = (parsed.chroma * chromaScale).toFixed(3);
-		return `oklch(${lightness} ${c} ${parsed.hue} / ${alpha.toFixed(3)})`;
+		const cacheKey = `${lightness}_${chromaScale}`;
+		let prefix = parsed.prefixes?.[cacheKey];
+		if (!prefix) {
+			const c = (parsed.chroma * chromaScale).toFixed(3);
+			prefix = `oklch(${lightness} ${c} ${parsed.hue} / `;
+			(parsed.prefixes ??= {})[cacheKey] = prefix;
+		}
+		return `${prefix}${alpha.toFixed(3)})`;
 	}
 
 	#syncSize() {

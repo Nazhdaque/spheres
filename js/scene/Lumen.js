@@ -234,6 +234,25 @@ export default class Lumen {
 				continue;
 			}
 
+			if (isLegend) {
+				const reach = 380;
+				const outside =
+					lampX < rect.left - reach ||
+					lampX > rect.right + reach ||
+					lampY < rect.top - reach ||
+					lampY > rect.bottom + reach;
+
+				if (outside) {
+					if (!el.dataset.sheenIdle) {
+						el.dataset.sheenIdle = "1";
+						el.style.setProperty("--sheen-x", "-999px");
+						el.style.setProperty("--sheen-y", "-999px");
+					}
+					continue;
+				}
+				delete el.dataset.sheenIdle;
+			}
+
 			const zoom = parseFloat(el.style.getPropertyValue("--zoom")) || 1;
 			el.style.setProperty(
 				"--sheen-x",
@@ -278,7 +297,10 @@ export default class Lumen {
 			const isActiveState = isHovered || isPinned || isLegendActive;
 
 			let geom = this.#geomCache.get(el);
-			if (!geom || isActiveState || isAnimatingLayout) {
+			const needsMeasure =
+				!geom || isAnimatingLayout || isActiveState || geom.wasActive;
+
+			if (needsMeasure) {
 				const widthPx = geom?.widthPx || el.offsetWidth;
 				if (!widthPx) continue;
 				const rect = el.getBoundingClientRect();
@@ -290,7 +312,7 @@ export default class Lumen {
 					restBottom = rect.bottom;
 				}
 
-				geom = { widthPx, rect, restBottom };
+				geom = { widthPx, rect, restBottom, wasActive: isActiveState };
 				this.#geomCache.set(el, geom);
 			}
 
