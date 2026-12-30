@@ -57,7 +57,6 @@ export default class Lumen {
 	refresh() {
 		this.#vw = document.documentElement.clientWidth || 1;
 		this.#vh = document.documentElement.clientHeight || 1;
-		this.#geomCache = new WeakMap();
 		this.#lightCache = new WeakMap();
 		this.#engravedCache = null;
 		this.#legendRect = null;

@@ -552,7 +552,6 @@ export default class ShadowCanvas {
 		if (parsedColor.chroma === null) return;
 
 		const sizeScale = Math.min(1, Math.pow(radius / 46, 0.65));
-		const liftDrop = liftFactor * Math.min(28, radius * 0.45);
 		const perspSquash = 1 - groundZ * 0.22;
 
 		const lightSideX = (lightX - 0.5) * 2.0;
@@ -562,14 +561,14 @@ export default class ShadowCanvas {
 			Math.min(1.25, (0.98 - floorLightY) * 2.1),
 		);
 
-		const rx = radius * (0.76 - sideAbs * 0.24 + liftFactor * 0.22);
+		const rx = radius * (0.76 - sideAbs * 0.24 + liftFactor * 0.32);
 		const ry =
 			radius *
-			(0.24 + frontLightFactor * 0.18 + liftFactor * 0.1) *
+			(0.24 + frontLightFactor * 0.18 + liftFactor * 0.14) *
 			perspSquash;
 
 		const cx = baseCenterX + lightSideX * radius * 0.22;
-		const cy = floorY + ry * (0.22 + frontLightFactor * 0.3) + liftDrop;
+		const cy = floorY + ry * (0.18 + frontLightFactor * 0.26);
 
 		const proximityBoost = Math.pow(Math.max(0, Math.min(1, lightZ)), 1.5);
 		const lightBoost = Math.pow(Math.max(0, specular), 1.35) * proximityBoost;
@@ -577,7 +576,7 @@ export default class ShadowCanvas {
 		const alpha =
 			baseAlpha *
 			(0.45 + 0.55 * sizeScale) *
-			(1 - liftFactor * 0.55) *
+			(1 - liftFactor * 0.82) *
 			(1 - groundZ * 0.16) *
 			lightBoost *
 			Math.min(1.15, frontLightFactor);

@@ -150,6 +150,7 @@
 
 /* --- 2. Гравированные микро-элементы справки (клавиши, код, кнопка закрытия) --- */
 .help-modal__close::before,
+.help-modal__repo::before,
 .help-modal__bullets code::before,
 .help-modal kbd::before {
 	--micro-rim-radius: 4.5rem;

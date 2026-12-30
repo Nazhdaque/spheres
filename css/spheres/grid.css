@@ -53,6 +53,7 @@ body[data-wide] .spheres {
 	}
 }
 
-body[data-dragging-legend] .spheres {
+body[data-dragging-legend] .spheres,
+body[data-dragging-spheres] .spheres {
 	pointer-events: none;
 }

@@ -35,6 +35,7 @@
 
 /* --- 5.3. Поднятие сферы (наведение, активная легенда, закрепление) --- */
 .spheres > * {
+	transform: translate3d(var(--persp-x, 0px), var(--persp-y, 0px), 0);
 	transition:
 		width 0.4s cubic-bezier(0.25, 1, 0.5, 1),
 		margin-inline-start 0.4s cubic-bezier(0.25, 1, 0.5, 1),
