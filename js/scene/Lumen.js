@@ -217,16 +217,25 @@ export default class Lumen {
 	   3. РАСЧЁТ ПАРАЛЛАКСА СВЕТА, БЛИКОВ СТЕКЛА И СБОР 3D-ГЕОМЕТРИИ СФЕР
 	   ========================================================================== */
 	#getHelpEngraved(helpEl) {
-		if (this.#engravedCache) return this.#engravedCache;
+		const grid = helpEl.querySelector(".help-modal__grid");
+		const scrollTop = grid ? grid.scrollTop : 0;
 
-		const items = helpEl.querySelectorAll(
-			".help-modal__header, .help-modal__row:not(:last-child), .help-modal__close, kbd, code",
-		);
-		this.#engravedCache = Array.from(items, el => {
-			const rect = el.getBoundingClientRect();
-			return { el, left: rect.left, top: rect.top, width: rect.width };
-		});
-		return this.#engravedCache;
+		if (!this.#engravedCache) {
+			const items = helpEl.querySelectorAll(
+				".help-modal__header, .help-modal__row:not(:last-child), .help-modal__close, kbd, code",
+			);
+			this.#engravedCache = Array.from(items, el => {
+				const rect = el.getBoundingClientRect();
+				return {
+					el,
+					left: rect.left,
+					baseTop: rect.top + scrollTop,
+					width: rect.width,
+				};
+			});
+		}
+
+		return { list: this.#engravedCache, scrollTop };
 	}
 
 	#updateGlassSheen(lampX, lampY) {
@@ -281,9 +290,9 @@ export default class Lumen {
 			);
 
 			if (el === this.#helpModalEl) {
-				const engraved = this.#getHelpEngraved(el);
-				for (let i = 0; i < engraved.length; i++) {
-					const item = engraved[i];
+				const { list, scrollTop } = this.#getHelpEngraved(el);
+				for (let i = 0; i < list.length; i++) {
+					const item = list[i];
 					if (!item.width) continue;
 					item.el.style.setProperty(
 						"--el-sheen-x",
@@ -291,7 +300,7 @@ export default class Lumen {
 					);
 					item.el.style.setProperty(
 						"--el-sheen-y",
-						`${(lampY - item.top).toFixed(1)}px`,
+						`${(lampY - (item.baseTop - scrollTop)).toFixed(1)}px`,
 					);
 				}
 			}
