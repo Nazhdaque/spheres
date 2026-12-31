@@ -26,6 +26,7 @@ import ShortcutController from "./ui/ShortcutController.js";
 import { SpheresNavigation, LegendNavigation } from "./ui/FocusNavigator.js";
 import LegendDrag from "./ui/LegendDrag.js";
 import SpheresDrag from "./ui/SpheresDrag.js";
+import { PALETTE_NAMES } from "./palettes.js";
 
 class App {
 	#rootEl;
@@ -206,6 +207,36 @@ class App {
 		};
 	}
 
+	#resolvePaletteState(parsed, prev) {
+		const explicitlyPresetFromUrl =
+			!prev && Boolean(parsed.meta.palette) && parsed.meta.palette !== "custom";
+
+		const hasCustomPalette =
+			!explicitlyPresetFromUrl &&
+			this.#dataSource.isCustomData &&
+			parsed.items.some(it => it.hasCustomColor);
+
+		let customPaletteIndex = prev?.customPaletteIndex ?? null;
+		if (hasCustomPalette && customPaletteIndex === null) {
+			const prevIdx = PALETTE_NAMES.indexOf(prev?.palette);
+			customPaletteIndex = prevIdx > 0 ? prevIdx + 1 : 0;
+		} else if (!hasCustomPalette) {
+			customPaletteIndex = null;
+		}
+
+		const inheritedPalette =
+			prev?.palette === "custom" && !hasCustomPalette
+				? this.#baseSettings.palette
+				: prev?.palette;
+
+		const palette =
+			parsed.meta.palette ??
+			(hasCustomPalette ? "custom" : inheritedPalette) ??
+			this.#baseSettings.palette;
+
+		return { palette, hasCustomPalette, customPaletteIndex };
+	}
+
 	#mount(parsed) {
 		const prev = this.#state;
 		const wasLegendHidden = Boolean(this.#dom.legend?.hidden);
@@ -219,6 +250,8 @@ class App {
 				? "end center"
 				: this.#baseSettings.legendPlace);
 
+		const paletteState = this.#resolvePaletteState(parsed, prev);
+
 		this.#state = {
 			...this.#baseSettings,
 			...(prev && {
@@ -226,7 +259,6 @@ class App {
 				scale: prev.scale,
 				sort: prev.sort,
 				light: prev.light,
-				palette: prev.palette,
 				reverse: prev.reverse,
 				layerOrder: prev.layerOrder,
 				wide: prev.wide,
@@ -236,6 +268,7 @@ class App {
 				legendZoom: prev.legendZoom,
 			}),
 			...parsed.meta,
+			...paletteState,
 			legendPlace: initialPlace,
 			tooltips: this.#tooltip?.enabled ?? this.#baseSettings.tooltips,
 		};
@@ -303,11 +336,7 @@ class App {
 			onScrollReset: () => layout.resetSpheresScroll(),
 		});
 
-		if (this.#state.palette !== this.#baseSettings.palette) {
-			presenter.applyPalette(this.#state.palette, {
-				useCustomColors: this.#state.palette === "custom",
-			});
-		}
+		presenter.applyPalette(this.#state.palette);
 
 		this.#view = {
 			scale,
@@ -460,18 +489,21 @@ class App {
 			scale,
 			sort,
 			light,
-			palette,
 			reverse,
 			layerOrder,
 			overlapRatio,
 			perspectiveAngle,
 		} = this.#baseSettings;
 
+		const defaultPalette = this.#state.hasCustomPalette
+			? "custom"
+			: this.#baseSettings.palette;
+
 		Object.assign(this.#state, {
 			scale,
 			sort,
 			light,
-			palette,
+			palette: defaultPalette,
 			reverse,
 			layerOrder,
 			overlapRatio,
@@ -485,7 +517,7 @@ class App {
 			layerOrder ? "1" : "0",
 		);
 
-		this.#view.presenter?.applyPalette(palette, { useCustomColors: true });
+		this.#view.presenter?.applyPalette(defaultPalette);
 		this.#view.presenter?.reorderSpheres();
 		this.#state.overlapRatio =
 			this.#view.layout?.applyOverlap(overlapRatio) ?? overlapRatio;

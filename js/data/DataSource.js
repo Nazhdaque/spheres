@@ -31,6 +31,10 @@ export default class DataSource {
 		this.#baseSettings = baseSettings;
 	}
 
+	get isCustomData() {
+		return this.#isCustomData;
+	}
+
 	abort() {
 		this.#fetchCtrl?.abort();
 		this.#fetchCtrl = null;
@@ -103,6 +107,10 @@ export default class DataSource {
 		this.#rawTsv = rawTsv;
 		this.#isCustomData = true;
 
+		if (parsed.items.some(it => it.hasCustomColor)) {
+			delete this.#viewMeta.palette;
+		}
+
 		if (preserveTitle && this.#title) {
 			parsed.meta.title = this.#title;
 		} else {
@@ -139,7 +147,8 @@ export default class DataSource {
 			if (!(key in state)) continue;
 			const val = state[key];
 			const baseVal = this.#baseSettings[key];
-			if (val !== baseVal && val !== undefined && val !== null) {
+			const forceSave = Boolean(state.hasCustomPalette && key === "palette");
+			if ((forceSave || val !== baseVal) && val !== undefined && val !== null) {
 				delta[key] = val;
 			}
 		}

@@ -46,7 +46,10 @@ export default class SpherePresenter {
 	/* ==========================================================================
 	   1. ПРИМЕНЕНИЕ ЦВЕТОВЫХ ПАЛИТР
 	   ========================================================================== */
-	applyPalette(paletteName, { useCustomColors = false } = {}) {
+	applyPalette(
+		paletteName,
+		{ useCustomColors = paletteName === "custom" } = {},
+	) {
 		if (!this.#baseItems.length) return;
 
 		for (const item of this.#baseItems) {

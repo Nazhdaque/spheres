@@ -395,7 +395,15 @@ export default class ShortcutController {
 				this.#callbacks.onLightChange?.(next);
 			},
 			"spheres:palette": () => {
-				const next = this.#cycleValue("palette", PALETTE_NAMES);
+				const list = [...PALETTE_NAMES];
+				if (this.#settings.hasCustomPalette) {
+					const insertAt = Math.min(
+						list.length,
+						Math.max(0, this.#settings.customPaletteIndex ?? 0),
+					);
+					list.splice(insertAt, 0, "custom");
+				}
+				const next = this.#cycleValue("palette", list);
 				this.#callbacks.onPaletteChange?.(next);
 			},
 			"spheres:tooltips": () => {

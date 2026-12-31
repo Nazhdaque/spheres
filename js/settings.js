@@ -70,6 +70,11 @@ export const LIGHT_TOASTS = Object.freeze({
 });
 
 export const PALETTE_TOASTS = Object.freeze({
+	custom: {
+		label: "Палитра",
+		value: "Ваша",
+		color: "oklch(0.74 0.14 145)",
+	},
 	author: {
 		label: "Палитра",
 		value: "Авторская",
