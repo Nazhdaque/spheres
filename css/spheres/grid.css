@@ -21,6 +21,11 @@
 	width: 100%;
 	padding-block: 4rem 1.75rem;
 	font-weight: 600;
+	pointer-events: none;
+}
+
+.spheres > * {
+	pointer-events: auto;
 }
 
 .spheres > :first-child {
@@ -30,8 +35,9 @@
 body[data-wide] .spheres {
 	justify-content: safe center;
 	min-width: 0;
-	width: calc(100% + var(--edge-inset));
-	margin-inline: 0 calc(var(--edge-inset) * -1);
+	width: calc(100% + var(--edge-inset) * 2);
+	margin-inline: calc(var(--edge-inset) * -1);
+	padding-inline: var(--edge-inset);
 	padding-block: 4rem 1.75rem;
 	overflow-x: auto;
 	overflow-y: hidden;
@@ -47,13 +53,19 @@ body[data-wide] .spheres {
 	}
 
 	body[data-wide] .spheres {
-		width: calc(100% + 1.25rem);
-		margin-inline: 0 -1.25rem;
+		width: calc(100% + 2.5rem);
+		margin-inline: -1.25rem;
+		padding-inline: 1.25rem;
 		padding-block: 2.5rem 1.5rem;
 	}
 }
 
 body[data-dragging-legend] .spheres,
 body[data-dragging-spheres] .spheres {
+	pointer-events: none;
+}
+
+body[data-dragging-legend] .spheres > *,
+body[data-dragging-spheres] .spheres > * {
 	pointer-events: none;
 }

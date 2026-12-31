@@ -1,5 +1,5 @@
 /**
- * @typedef {'start start' | 'start end' | 'end end' | 'end start'} LegendPlace
+ * @typedef {'start start' | 'start center' | 'start end' | 'end end' | 'end center' | 'end start'} LegendPlace
  * @typedef {'block' | 'flex'} LegendMode
  * @typedef {'area' | 'log' | 'linear'} ScaleMode
  * @typedef {'none' | 'asc' | 'desc'} SortMode
@@ -13,13 +13,14 @@
  * @property {ScaleMode} scale
  * @property {SortMode} sort
  * @property {LightPreset} light
+ * @property {boolean} farLight
  * @property {string} palette
  * @property {boolean} reverse
  * @property {boolean} layerOrder
  * @property {boolean} wide
- * @property {boolean | null} mobile
  * @property {boolean} tooltips
  * @property {number} overlapRatio
+ * @property {number} perspectiveAngle
  * @property {number | null} legendWidth
  * @property {number | null} legendCols
  * @property {LegendPlace} legendPlace
@@ -69,6 +70,19 @@ export const LIGHT_TOASTS = Object.freeze({
 	cool: { label: "Свет", value: "Холодный", color: "oklch(0.78 0.12 224)" },
 });
 
+export const FAR_LIGHT_TOASTS = Object.freeze({
+	true: {
+		label: "Свет",
+		value: "Дальний",
+		color: "var(--tone-quartz)",
+	},
+	false: {
+		label: "Свет",
+		value: "Ближний",
+		color: "var(--tone-graphite)",
+	},
+});
+
 export const PALETTE_TOASTS = Object.freeze({
 	custom: {
 		label: "Палитра",
@@ -107,17 +121,17 @@ export const THEME_TOASTS = Object.freeze({
 	graphite: {
 		label: "",
 		value: "Графит",
-		color: "oklch(0.76 0.065 82)",
+		color: "var(--tone-graphite)",
 	},
 	quartz: {
 		label: "",
 		value: "Кварц",
-		color: "oklch(0.36 0.038 278)",
+		color: "var(--tone-quartz)",
 	},
 	amethyst: {
 		label: "",
 		value: "Аметист",
-		color: "oklch(0.74 0.15 295)",
+		color: "var(--tone-amethyst)",
 	},
 });
 
@@ -132,6 +146,23 @@ export const SETTING_RANGES = Object.freeze({
 export const clampStep = (current, dir, { min, max, step }) => {
 	const next = Math.round((current + dir * step) * 100) / 100;
 	return Math.min(max, Math.max(min, next));
+};
+
+export const getPerspectiveBounds = ({
+	perspectiveAngle = 0,
+	layerOrder = true,
+	wide = false,
+} = {}) => {
+	if (wide) {
+		return { min: 0, max: 0, canUp: false, canDown: false };
+	}
+	const { min, max } = SETTING_RANGES.perspectiveAngle;
+	const bounds = layerOrder ? { min: 0, max } : { min, max: 0 };
+	return {
+		...bounds,
+		canUp: perspectiveAngle < bounds.max,
+		canDown: perspectiveAngle > bounds.min,
+	};
 };
 
 export const nextPaint = fn => {
@@ -155,6 +186,7 @@ export const settings = Object.freeze({
 	scale: "area",
 	sort: "none",
 	light: "studio",
+	farLight: false,
 	palette: "author",
 	reverse: true,
 	layerOrder: true,

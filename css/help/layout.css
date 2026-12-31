@@ -196,6 +196,19 @@
 	color: var(--text-main);
 }
 
+body[data-wide] .help-modal__row:has([data-action^="spheres:perspective"]),
+body[data-perspective] .help-modal__row:has([data-action="spheres:wide"]) {
+	opacity: 0.34;
+	pointer-events: none;
+}
+
+body:not([data-wide])[data-no-persp-up] [data-action="spheres:perspectiveUp"],
+body:not([data-wide])[data-no-persp-down]
+	[data-action="spheres:perspectiveDown"] {
+	opacity: 0.34;
+	pointer-events: none;
+}
+
 /* --- Светлая студия (линии и заголовки) --- */
 [data-theme="quartz"] .help-modal__header::after {
 	background:

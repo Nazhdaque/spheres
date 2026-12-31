@@ -8,6 +8,7 @@ import {
 	SETTING_RANGES,
 	THEME_MODES,
 	clampStep,
+	getPerspectiveBounds,
 	isTypingTarget,
 } from "../settings.js";
 
@@ -26,6 +27,7 @@ export default class ShortcutController {
 		KeyO: "spheres:sort",
 		KeyS: "spheres:scale",
 		KeyL: "spheres:light",
+		KeyD: "spheres:farLight",
 		KeyP: "spheres:palette",
 		KeyT: "spheres:tooltips",
 		KeyW: "spheres:wide",
@@ -83,6 +85,7 @@ export default class ShortcutController {
 		onPerspectiveChange,
 		onSort,
 		onLightChange,
+		onFarLightChange,
 		onPaletteChange,
 		onThemeChange,
 		onOverlapChange,
@@ -113,6 +116,7 @@ export default class ShortcutController {
 			onPerspectiveChange,
 			onSort,
 			onLightChange,
+			onFarLightChange,
 			onPaletteChange,
 			onThemeChange,
 			onOverlapChange,
@@ -132,7 +136,6 @@ export default class ShortcutController {
 		};
 
 		this.#actions = this.#buildActions();
-
 		this.#bindInputEvents();
 	}
 
@@ -172,10 +175,9 @@ export default class ShortcutController {
 	}
 
 	#stepPerspective(dir) {
-		const range = SETTING_RANGES.perspectiveAngle;
-		const bounds = this.#settings.layerOrder
-			? { ...range, min: 0 }
-			: { ...range, max: 0 };
+		if (this.#settings.wide) return;
+		const { min, max } = getPerspectiveBounds(this.#settings);
+		const bounds = { min, max, step: SETTING_RANGES.perspectiveAngle.step };
 		const next = clampStep(this.#settings.perspectiveAngle, dir, bounds);
 		this.#settings.perspectiveAngle = next;
 		this.#callbacks.onPerspectiveChange?.(next);
@@ -394,6 +396,10 @@ export default class ShortcutController {
 				if (this.#spheresEl) this.#spheresEl.dataset.light = next;
 				this.#callbacks.onLightChange?.(next);
 			},
+			"spheres:farLight": () => {
+				const enabled = this.#toggleFlag("farLight");
+				this.#callbacks.onFarLightChange?.(enabled);
+			},
 			"spheres:palette": () => {
 				const list = [...PALETTE_NAMES];
 				if (this.#settings.hasCustomPalette) {
@@ -411,6 +417,7 @@ export default class ShortcutController {
 				this.#callbacks.onToggleTooltips?.(enabled);
 			},
 			"spheres:wide": () => {
+				if (this.#settings.perspectiveAngle) return;
 				const wide = this.#toggleFlag("wide");
 				this.#callbacks.onToggleWide?.(wide);
 			},

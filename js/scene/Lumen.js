@@ -11,6 +11,7 @@ export default class Lumen {
 	#current = { x: 0.28, y: 0.72, z: 0.65 };
 	#target = { x: 0.28, y: 0.72, z: 0.65 };
 	#lampPower = 1;
+	#farLight = false;
 	#introActive = false;
 	#rafId = null;
 	#idleUntil = 0;
@@ -64,6 +65,14 @@ export default class Lumen {
 		this.#keepAlive(520);
 	}
 
+	setFarLight(enabled) {
+		const next = Boolean(enabled);
+		if (this.#farLight === next) return;
+		this.#farLight = next;
+		this.#updateTargetZ(this.#target.x, this.#target.y);
+		this.#keepAlive(450);
+	}
+
 	get isIntroActive() {
 		return this.#introActive;
 	}
@@ -94,6 +103,16 @@ export default class Lumen {
 	/* ==========================================================================
 	   2. ОБРАБОТКА ВВОДА И ПЛАВНАЯ ИНЕРЦИЯ ИСТОЧНИКА СВЕТА
 	   ========================================================================== */
+	#updateTargetZ(nx, ny) {
+		const distFromCenter = Math.hypot(nx - 0.5, ny - 0.55);
+		const zOffset = this.#farLight ? 1.15 : 0;
+		this.#target.z = this.#clamp(
+			0.95 - distFromCenter * 0.52 + zOffset,
+			0.45,
+			2.2,
+		);
+	}
+
 	#bindEvents() {
 		const { signal } = this.#abortCtrl;
 
@@ -103,11 +122,10 @@ export default class Lumen {
 				if (this.#introActive) return;
 				const nx = this.#clamp(e.clientX / this.#vw, 0.02, 0.98);
 				const ny = this.#clamp(1 - e.clientY / this.#vh, 0.14, 0.99);
-				const distFromCenter = Math.hypot(nx - 0.5, ny - 0.55);
 
 				this.#target.x = nx;
 				this.#target.y = ny;
-				this.#target.z = this.#clamp(0.95 - distFromCenter * 0.52, 0.45, 0.95);
+				this.#updateTargetZ(nx, ny);
 				this.#keepAlive(450);
 			},
 			{ passive: true, signal },
@@ -387,7 +405,9 @@ export default class Lumen {
 		const { measured, total } = this.#measureSpheres();
 		const backAmount = Math.max(0, (y - 0.78) / 0.21);
 		const backStr = backAmount.toFixed(3);
-		const lampZ = this.#clamp((1 - z) * 0.6 + backAmount * 0.75, 0, 1.35);
+
+		const invZ = 0.72 / Math.max(0.45, z);
+		const lampDepth = this.#clamp(0.18 + backAmount * 0.85, 0.1, 1.25);
 
 		const sceneSnapshot = new Array(measured.length);
 		for (let idx = 0; idx < measured.length; idx++) {
@@ -395,11 +415,11 @@ export default class Lumen {
 			const { el, rect, groundX, groundY, groundZ } = m;
 			const cx = groundX;
 			const cy = rect.top + rect.height * 0.5;
-			const depthDeltaZ = lampZ - groundZ;
+			const depthDeltaZ = (lampDepth - groundZ) * invZ;
 
-			const deltaX = (lampX - cx) / vw;
-			const deltaY = (cy - lampY) / vh + depthDeltaZ * 0.26;
-			const floorDeltaY = (groundY - lampY) / vh + depthDeltaZ * 0.52;
+			const deltaX = ((lampX - cx) / vw) * invZ;
+			const deltaY = ((cy - lampY) / vh) * invZ + depthDeltaZ * 0.16;
+			const floorDeltaY = ((groundY - lampY) / vh) * invZ + depthDeltaZ * 0.36;
 
 			const lx = this.#clamp(0.5 + deltaX * 1.18, -0.18, 1.18);
 			const ly = this.#clamp(
@@ -413,8 +433,8 @@ export default class Lumen {
 				1.38,
 			);
 
-			const dist3d = Math.hypot(lx - 0.5, ly - 0.5, depthDeltaZ * 0.72);
-			const lz = this.#clamp(1.08 - dist3d * 0.54, 0.46, 1.0);
+			const dist3d = Math.hypot(lx - 0.5, ly - 0.5, depthDeltaZ * 0.65);
+			const lz = this.#clamp(1.06 - dist3d * 0.52, 0.46, 1.0);
 
 			const lxStr = lx.toFixed(3);
 			const lyStr = ly.toFixed(3);

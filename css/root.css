@@ -28,7 +28,10 @@
 	--accent-brass: oklch(0.76 0.055 82);
 	--kbd-rim: oklch(0.84 0.055 82 / 0.36);
 	--ring-gap-color: oklch(0.14 0.018 274 / 0.46);
-	--toast-tone: oklch(0.76 0.065 82);
+	--tone-graphite: oklch(0.76 0.065 82);
+	--tone-quartz: oklch(0.36 0.038 278);
+	--tone-amethyst: oklch(0.72 0.15 295);
+	--toast-tone: var(--tone-graphite);
 	--selection-bg: oklch(0.78 0.06 82 / 0.24);
 	--scrollbar-thumb: oklch(0.78 0.04 82 / 0.24);
 	--scrollbar-thumb-hover: oklch(0.78 0.05 82 / 0.44);
@@ -64,7 +67,7 @@ body[data-theme="quartz"] {
 	--accent-brass: oklch(0.35 0.035 278);
 	--kbd-rim: oklch(0.35 0.035 278 / 0.36);
 	--ring-gap-color: oklch(0.95 0.012 276 / 0.48);
-	--toast-tone: oklch(0.36 0.038 278);
+	--toast-tone: var(--tone-quartz);
 	--selection-bg: oklch(0.35 0.035 278 / 0.16);
 	--scrollbar-thumb: oklch(0.35 0.035 278 / 0.24);
 	--scrollbar-thumb-hover: oklch(0.35 0.035 278 / 0.42);
@@ -97,7 +100,7 @@ body[data-theme="amethyst"] {
 	--accent-brass: oklch(0.82 0.125 295);
 	--kbd-rim: oklch(0.84 0.13 295 / 0.44);
 	--ring-gap-color: oklch(0.12 0.035 288 / 0.52);
-	--toast-tone: oklch(0.72 0.15 295);
+	--toast-tone: var(--tone-amethyst);
 	--selection-bg: oklch(0.76 0.14 295 / 0.28);
 	--scrollbar-thumb: oklch(0.78 0.11 295 / 0.28);
 	--scrollbar-thumb-hover: oklch(0.82 0.13 295 / 0.48);

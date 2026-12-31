@@ -1,7 +1,7 @@
 /* ==========================================================================
    SPHERES DRAG — УПРАВЛЕНИЕ СДВИГОМ И ПЕРСПЕКТИВОЙ СФЕР ПЕРЕТАСКИВАНИЕМ
    ========================================================================== */
-import { SETTING_RANGES, isTypingTarget } from "../settings.js";
+import { getPerspectiveBounds, isTypingTarget } from "../settings.js";
 
 export default class SpheresDrag {
 	/* --- 1.1. Конфигурация и приватные поля --- */
@@ -99,13 +99,8 @@ export default class SpheresDrag {
 	}
 
 	#canRotatePerspective() {
-		const range = SETTING_RANGES.perspectiveAngle;
-		const angle = this.#settings?.perspectiveAngle ?? 0;
-		const layerOrder = Boolean(this.#settings?.layerOrder);
-
-		return layerOrder
-			? angle > 0 || angle < range.max
-			: angle > range.min || angle < 0;
+		const { canUp, canDown } = getPerspectiveBounds(this.#settings);
+		return canUp || canDown;
 	}
 
 	#detectZone(x, y) {

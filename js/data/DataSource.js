@@ -6,6 +6,7 @@ export default class DataSource {
 		"theme",
 		"palette",
 		"light",
+		"farLight",
 		"scale",
 		"sort",
 		"reverse",

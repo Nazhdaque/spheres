@@ -14,6 +14,29 @@ export default class HelpModal {
 		"canvas:resetAll",
 	]);
 
+	static #DISABLED_GUARDS = [
+		[
+			id => id.startsWith("media:bg"),
+			() => !document.body.hasAttribute("data-has-custom-bg"),
+		],
+		[
+			id => id.startsWith("spheres:perspective"),
+			() => document.body.hasAttribute("data-wide"),
+		],
+		[
+			id => id === "spheres:perspectiveUp",
+			() => document.body.hasAttribute("data-no-persp-up"),
+		],
+		[
+			id => id === "spheres:perspectiveDown",
+			() => document.body.hasAttribute("data-no-persp-down"),
+		],
+		[
+			id => id === "spheres:wide",
+			() => document.body.hasAttribute("data-perspective"),
+		],
+	];
+
 	#dialog;
 	#closeBtn;
 	#onAction;
@@ -159,6 +182,12 @@ export default class HelpModal {
 	/* ==========================================================================
 	   4. ОБРАБОТЧИКИ СОБЫТИЙ МОДАЛЬНОГО ОКНА
 	   ========================================================================== */
+	#isActionDisabled(actionId) {
+		return HelpModal.#DISABLED_GUARDS.some(
+			([matches, isBlocked]) => matches(actionId) && isBlocked(),
+		);
+	}
+
 	#bindEvents() {
 		const { signal } = this.#abortCtrl;
 
@@ -176,14 +205,7 @@ export default class HelpModal {
 				if (!actionBtn) return;
 
 				const actionId = actionBtn.dataset.action;
-				if (!actionId) return;
-
-				if (
-					actionId.startsWith("media:bg") &&
-					!document.body.hasAttribute("data-has-custom-bg")
-				) {
-					return;
-				}
+				if (!actionId || this.#isActionDisabled(actionId)) return;
 
 				if (HelpModal.#CLOSING_ACTIONS.has(actionId)) {
 					this.close();

@@ -4,9 +4,11 @@ import {
 	nextPaint,
 	UI_SELECTORS,
 	LIGHT_TOASTS,
+	FAR_LIGHT_TOASTS,
 	PALETTE_TOASTS,
 	THEME_TOASTS,
 	THEME_MODES,
+	getPerspectiveBounds,
 } from "./settings.js";
 import { ParseError } from "./data/DataParser.js";
 import DataSource from "./data/DataSource.js";
@@ -251,6 +253,13 @@ class App {
 				: this.#baseSettings.legendPlace);
 
 		const paletteState = this.#resolvePaletteState(parsed, prev);
+		const isWide = Boolean(
+			parsed.meta.wide ?? prev?.wide ?? this.#baseSettings.wide,
+		);
+		const rawAngle =
+			parsed.meta.perspectiveAngle ??
+			prev?.perspectiveAngle ??
+			this.#baseSettings.perspectiveAngle;
 
 		this.#state = {
 			...this.#baseSettings,
@@ -259,6 +268,7 @@ class App {
 				scale: prev.scale,
 				sort: prev.sort,
 				light: prev.light,
+				farLight: prev.farLight,
 				reverse: prev.reverse,
 				layerOrder: prev.layerOrder,
 				wide: prev.wide,
@@ -269,11 +279,14 @@ class App {
 			}),
 			...parsed.meta,
 			...paletteState,
+			wide: isWide,
+			perspectiveAngle: isWide ? 0 : rawAngle,
 			legendPlace: initialPlace,
 			tooltips: this.#tooltip?.enabled ?? this.#baseSettings.tooltips,
 		};
 
 		this.#applyTheme(this.#state.theme);
+		this.#syncPerspectiveState();
 
 		const rendered = DomRenderer.render(parsed, this.#rootEl, this.#state);
 		rendered.legendWrapper.hidden = wasLegendHidden;
@@ -307,6 +320,7 @@ class App {
 
 		const scale = new ScaleManager(this.#dom.spheres, rendered.legendItems);
 		const lumen = new Lumen(this.#dom.spheres, { ease: 0.11 });
+		lumen.setFarLight(this.#state.farLight);
 		const spheresNav = new SpheresNavigation(UI_SELECTORS.spheres);
 		const legendNav = new LegendNavigation(UI_SELECTORS.legend);
 
@@ -374,74 +388,7 @@ class App {
 				layoutMeta: this.#layoutMeta,
 				helpModal: this.#helpModal,
 				media: this.#media,
-				onReverse: () => {
-					presenter.reorderSpheres();
-					this.#scheduleUrlSync();
-				},
-				onLayerChange: () => {
-					layout.applyPerspective();
-					this.#scheduleUrlSync();
-				},
-				onSort: () => {
-					presenter.cycleSort();
-					this.#scheduleUrlSync();
-				},
-				onLightChange: light => {
-					lumen.refresh();
-					this.#showToast(LIGHT_TOASTS, light);
-					this.#scheduleUrlSync();
-				},
-				onPaletteChange: palette => {
-					presenter.applyPalette(palette);
-					lumen.refresh();
-					this.#showToast(PALETTE_TOASTS, palette);
-					this.#scheduleUrlSync();
-				},
-				onThemeChange: theme => {
-					this.#applyTheme(theme, { toast: true });
-					this.#scheduleUrlSync();
-				},
-				onOverlapChange: desired => {
-					const applied = layout.applyOverlap(desired);
-					this.#scheduleUrlSync();
-					return applied;
-				},
-				onPerspectiveChange: angle => {
-					layout.applyPerspective(angle);
-					this.#scheduleUrlSync();
-				},
-				onToggleWide: () => {
-					layout.applyOverlap();
-					this.#scheduleUrlSync();
-				},
-				onToggleLegend: () => layout.toggleLegend(),
-				onToggleTooltips: enabled => this.#tooltip?.setEnabled(enabled),
-				onEditTitle: () =>
-					layout.startTitleEdit(this.#defaultTitle, applied =>
-						this.#dataSource.updateTitleInUrl(applied),
-					),
-				onLegendLayoutChange: () => {
-					layout.refresh();
-					this.#scheduleUrlSync();
-				},
-				canCommitLegendLayout: () => !layout.isLegendOverflowing(),
-				onClearPins: () => presenter.clearAllPins(),
-				onSkipIntro: () => {
-					if (!lumen.isIntroActive) return false;
-					this.#view.intro?.cancel();
-					return true;
-				},
-				onResetSpheres: () => {
-					this.#resetSpheres();
-					this.#scheduleUrlSync();
-				},
-				onResetLegend: () => {
-					this.#resetLegend();
-					this.#scheduleUrlSync();
-				},
-				onResetMedia: () => this.#media?.resetAdjustments(),
-				onReset: () => this.#resetAll(),
-				onHardReload: () => this.#prepareHardReload(),
+				...this.#createShortcutCallbacks(layout, presenter, lumen),
 			}),
 		};
 
@@ -454,6 +401,87 @@ class App {
 		nextPaint(() => {
 			this.#dom.spheres?.removeAttribute("data-no-transition");
 		});
+	}
+
+	#createShortcutCallbacks(layout, presenter, lumen) {
+		return {
+			onReverse: () => {
+				presenter.reorderSpheres();
+				this.#scheduleUrlSync();
+			},
+			onLayerChange: () => {
+				layout.applyPerspective();
+				this.#syncPerspectiveState();
+				this.#scheduleUrlSync();
+			},
+			onSort: () => {
+				presenter.cycleSort();
+				this.#scheduleUrlSync();
+			},
+			onLightChange: light => {
+				lumen.refresh();
+				this.#showToast(LIGHT_TOASTS, light);
+				this.#scheduleUrlSync();
+			},
+			onFarLightChange: enabled => {
+				lumen.setFarLight(enabled);
+				this.#showToast(FAR_LIGHT_TOASTS, String(enabled));
+				this.#scheduleUrlSync();
+			},
+			onPaletteChange: palette => {
+				presenter.applyPalette(palette);
+				lumen.refresh();
+				this.#showToast(PALETTE_TOASTS, palette);
+				this.#scheduleUrlSync();
+			},
+			onThemeChange: theme => {
+				this.#applyTheme(theme, { toast: true });
+				this.#scheduleUrlSync();
+			},
+			onOverlapChange: desired => {
+				const applied = layout.applyOverlap(desired);
+				this.#scheduleUrlSync();
+				return applied;
+			},
+			onPerspectiveChange: angle => {
+				layout.applyPerspective(angle);
+				this.#syncPerspectiveState();
+				this.#scheduleUrlSync();
+			},
+			onToggleWide: () => {
+				layout.applyOverlap();
+				lumen.refresh();
+				this.#scheduleUrlSync();
+			},
+			onToggleLegend: () => layout.toggleLegend(),
+			onToggleTooltips: enabled => this.#tooltip?.setEnabled(enabled),
+			onEditTitle: () =>
+				layout.startTitleEdit(this.#defaultTitle, applied =>
+					this.#dataSource.updateTitleInUrl(applied),
+				),
+			onLegendLayoutChange: () => {
+				layout.refresh();
+				this.#scheduleUrlSync();
+			},
+			canCommitLegendLayout: () => !layout.isLegendOverflowing(),
+			onClearPins: () => presenter.clearAllPins(),
+			onSkipIntro: () => {
+				if (!lumen.isIntroActive) return false;
+				this.#view.intro?.cancel();
+				return true;
+			},
+			onResetSpheres: () => {
+				this.#resetSpheres();
+				this.#scheduleUrlSync();
+			},
+			onResetLegend: () => {
+				this.#resetLegend();
+				this.#scheduleUrlSync();
+			},
+			onResetMedia: () => this.#media?.resetAdjustments(),
+			onReset: () => this.#resetAll(),
+			onHardReload: () => this.#prepareHardReload(),
+		};
 	}
 
 	#applyTheme(theme = "graphite", { toast = false } = {}) {
@@ -475,6 +503,15 @@ class App {
 		}
 	}
 
+	#syncPerspectiveState() {
+		const angle = this.#state?.perspectiveAngle ?? 0;
+		const { canUp, canDown } = getPerspectiveBounds(this.#state);
+
+		document.body.toggleAttribute("data-perspective", Boolean(angle));
+		document.body.toggleAttribute("data-no-persp-up", !canUp);
+		document.body.toggleAttribute("data-no-persp-down", !canDown);
+	}
+
 	#showToast(map, key) {
 		const info = map[key];
 		if (info) {
@@ -489,6 +526,7 @@ class App {
 			scale,
 			sort,
 			light,
+			farLight,
 			reverse,
 			layerOrder,
 			overlapRatio,
@@ -503,6 +541,7 @@ class App {
 			scale,
 			sort,
 			light,
+			farLight,
 			palette: defaultPalette,
 			reverse,
 			layerOrder,
@@ -510,6 +549,7 @@ class App {
 			perspectiveAngle,
 		});
 
+		this.#view.lumen?.setFarLight(farLight);
 		this.#dom.spheres.dataset.scale = scale;
 		this.#dom.spheres.dataset.light = light;
 		this.#dom.spheres.style.setProperty(
@@ -522,6 +562,7 @@ class App {
 		this.#state.overlapRatio =
 			this.#view.layout?.applyOverlap(overlapRatio) ?? overlapRatio;
 		this.#view.layout?.applyPerspective(perspectiveAngle);
+		this.#syncPerspectiveState();
 	}
 
 	#resetLegend() {

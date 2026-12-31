@@ -102,6 +102,7 @@ class ElementNavigation {
 		this.#container.addEventListener(
 			"pointerdown",
 			e => {
+				if (e.button !== 0) return;
 				if (e.target.closest("h1, [contenteditable='true']")) return;
 				e.preventDefault();
 				if (this.#container.contains(document.activeElement)) {
