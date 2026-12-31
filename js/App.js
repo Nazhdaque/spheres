@@ -285,7 +285,7 @@ class App {
 			tooltips: this.#tooltip?.enabled ?? this.#baseSettings.tooltips,
 		};
 
-		this.#applyTheme(this.#state.theme);
+		this.#applyTheme(this.#state.theme, { morph: Boolean(prev) });
 		this.#syncPerspectiveState();
 
 		const rendered = DomRenderer.render(parsed, this.#rootEl, this.#state);
@@ -484,10 +484,11 @@ class App {
 		};
 	}
 
-	#applyTheme(theme = "graphite", { toast = false } = {}) {
+	#applyTheme(theme = "graphite", { toast = false, morph = true } = {}) {
 		const prevTheme = document.body.dataset.theme;
 		const resolved = THEME_MODES.includes(theme) ? theme : "graphite";
 		const isDarkMorph =
+			morph &&
 			Boolean(prevTheme) &&
 			prevTheme !== resolved &&
 			prevTheme !== "quartz" &&
