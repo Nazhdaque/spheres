@@ -624,6 +624,9 @@ class App {
 				const pair = this.#view.scale?.getPair(e.target);
 				if (pair) {
 					this.#view.presenter?.togglePin(pair);
+					if (e.detail > 0 && document.activeElement instanceof HTMLElement) {
+						document.activeElement.blur();
+					}
 				}
 			},
 			{ signal },

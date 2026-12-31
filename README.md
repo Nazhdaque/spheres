@@ -189,7 +189,7 @@ Spheres превращает обычную таблицу из Excel, Google Т
 
 ## Совместимость и запуск локально
 
-Проект использует современные стандарты платформы (`OKLCH`, `color-mix()`, `@property`, `Popover API`, `CompressionStream`) и ориентирован на актуальные версии **Chrome / Edge (135+)**, **Firefox (138+)** и **Safari (18.4+)**.
+Проект использует современные стандарты платформы (`OKLCH`, `color-mix()`, `@property`, `Popover API`, `CompressionStream`) и ориентирован на актуальные версии **Chrome / Edge / Opera (135+)** и **Firefox (138+)**.
 
 Для локального запуска используется **Vite**:
 

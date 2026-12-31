@@ -99,6 +99,17 @@ class ElementNavigation {
 	   ========================================================================== */
 	#initEvents() {
 		const { signal } = this.#abortCtrl;
+		this.#container.addEventListener(
+			"pointerdown",
+			e => {
+				if (e.target.closest("h1, [contenteditable='true']")) return;
+				e.preventDefault();
+				if (this.#container.contains(document.activeElement)) {
+					document.activeElement.blur();
+				}
+			},
+			{ signal },
+		);
 		this.#container.addEventListener("keydown", e => this.#handleKeyDown(e), {
 			signal,
 		});
